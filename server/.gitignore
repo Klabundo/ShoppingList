@@ -3,3 +3,5 @@ dist/
 build/
 .env
 database.sqlite
+database.sqlite*
+server.log

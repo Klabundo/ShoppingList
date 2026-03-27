@@ -45,6 +45,19 @@ app.post('/api/lists', (req, res) => {
 app.get('/api/lists/:id/items', (req, res) => {
   const { id } = req.params;
   try {
+    // Ensure the list exists, especially for shared links
+    const listExists = db.prepare('SELECT id FROM lists WHERE id = ?').get(id);
+    if (!listExists) {
+      db.prepare('INSERT OR IGNORE INTO lists (id) VALUES (?)').run(id);
+      const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+      const zoneStmt = db.prepare('INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES (?, ?, ?)');
+      db.transaction(() => {
+        defaultZones.forEach((zone, index) => {
+          zoneStmt.run(id, zone, index);
+        });
+      })();
+    }
+
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ items, zones });
@@ -82,6 +95,19 @@ app.post('/api/lists/:id/sync', async (req, res) => {
   const { changes } = req.body;
 
   try {
+    // Ensure the list exists, especially for shared links when a new user adds items before fetching
+    const listExists = db.prepare('SELECT id FROM lists WHERE id = ?').get(id);
+    if (!listExists) {
+      db.prepare('INSERT OR IGNORE INTO lists (id) VALUES (?)').run(id);
+      const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+      const zoneStmt = db.prepare('INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES (?, ?, ?)');
+      db.transaction(() => {
+        defaultZones.forEach((zone, index) => {
+          zoneStmt.run(id, zone, index);
+        });
+      })();
+    }
+
     for (const change of changes) {
         if (change.type === 'ADD' && change.payload.zone === 'Kasse / Unbekannt') {
             try {
@@ -177,7 +203,11 @@ app.get('/api/models', async (req, res) => {
         return res.json({ models: response.data.models });
       }
     } catch (fetchError) {
-      console.error("[Models API] Failed to fetch models from Ollama, using mocks. Error:", fetchError.message);
+      console.error(`[Models API] Failed to fetch models from Ollama at ${baseUrl}. Error:`, fetchError.message);
+      if (req.query.url) {
+        return res.status(400).json({ error: `Failed to connect to provided Ollama URL: ${baseUrl}` });
+      }
+      console.log("[Models API] Using mocks as fallback.");
     }
 
     res.json(mockModels);
