@@ -48,8 +48,9 @@ function startJobScheduler() {
         if ((now - checkedTime > oneHour) && (lastOptimized < checkedTime)) {
           console.log(`[Scheduler] List ${list.id} is ready for optimization!`);
           const model = settings.ollamaModel || 'qwen:30b';
+          const url = settings.ollamaUrl || null;
 
-          await optimizeListZones(list.id, model);
+          await optimizeListZones(list.id, model, url);
 
           // Save the timestamp so we don't re-optimize until new items are checked
           settings.lastOptimized = Date.now();

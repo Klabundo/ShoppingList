@@ -1,7 +1,16 @@
 const axios = require('axios');
 const db = require('./db/init');
 
-const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+function getOllamaUrl(customUrl) {
+  if (customUrl) {
+    let baseUrl = customUrl.replace(/\/+$/, '');
+    if (!baseUrl.endsWith('/api/generate')) {
+      baseUrl = `${baseUrl}/api/generate`;
+    }
+    return baseUrl;
+  }
+  return process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+}
 
 /**
  * Trigger optimization.
@@ -9,7 +18,7 @@ const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generat
  * It sends this chronological flow to Ollama, asking it to suggest a new zone order
  * that minimizes walking back and forth.
  */
-async function optimizeListZones(listId, model = 'qwen:30b') {
+async function optimizeListZones(listId, model = 'qwen:30b', ollamaUrl = null) {
   console.log(`[Optimizer] Starting optimization for list: ${listId} using model: ${model}`);
 
   // 1. Get all checked items ordered by time
@@ -49,8 +58,9 @@ Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimal
 
   // 4. Call Ollama
   try {
-    console.log("[Optimizer] Requesting AI optimization...");
-    const response = await axios.post(OLLAMA_URL, {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    console.log(`[Optimizer] Requesting AI optimization from ${finalUrl}...`);
+    const response = await axios.post(finalUrl, {
       model: model,
       prompt: prompt,
       stream: false
@@ -87,7 +97,7 @@ Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimal
 }
 
 // Function to classify a single new item (can be called synchronously when adding)
-async function classifyItem(itemName, model = 'qwen:30b') {
+async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null) {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
   const prompt = `
 Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu:
@@ -97,7 +107,8 @@ Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
   `.trim();
 
   try {
-    const response = await axios.post(OLLAMA_URL, {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    const response = await axios.post(finalUrl, {
       model: model,
       prompt: prompt,
       stream: false

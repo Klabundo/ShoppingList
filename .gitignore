@@ -4,3 +4,5 @@ build/
 .env
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
