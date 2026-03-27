@@ -1,0 +1,98 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import api from '../api';
+
+const generateId = () => Math.random().toString(36).substring(2, 9);
+
+export const useStore = create(
+  persist(
+    (set, get) => ({
+      listId: null,
+      items: [],
+      zones: ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'],
+      settings: {
+        ollamaModel: 'qwen:30b',
+      },
+      syncQueue: [], // Stores changes to push when online
+
+      setListId: (id) => set({ listId: id }),
+
+      setSettings: (newSettings) => set((state) => ({
+        settings: { ...state.settings, ...newSettings }
+      })),
+
+      addItem: (name, quantity = '') => set((state) => {
+        const newItem = {
+          id: generateId(),
+          list_id: state.listId,
+          name,
+          quantity,
+          checked: false,
+          checked_at: null,
+          zone: 'Kasse / Unbekannt', // default fallback
+          raw_api_data: null
+        };
+
+        return {
+          items: [...state.items, newItem],
+          syncQueue: [...state.syncQueue, { type: 'ADD', payload: newItem }]
+        };
+      }),
+
+      toggleItem: (id) => set((state) => {
+        const updatedItems = state.items.map(item => {
+          if (item.id === id) {
+            const checked = !item.checked;
+            return {
+              ...item,
+              checked,
+              checked_at: checked ? new Date().toISOString() : null
+            };
+          }
+          return item;
+        });
+
+        const toggledItem = updatedItems.find(i => i.id === id);
+
+        return {
+          items: updatedItems,
+          syncQueue: [...state.syncQueue, { type: 'UPDATE', payload: toggledItem }]
+        };
+      }),
+
+      deleteItem: (id) => set((state) => ({
+        items: state.items.filter(i => i.id !== id),
+        syncQueue: [...state.syncQueue, { type: 'DELETE', payload: { id } }]
+      })),
+
+      // Sync with backend
+      syncWithServer: async () => {
+        const { listId, syncQueue } = get();
+        if (!listId) return;
+
+        try {
+          if (syncQueue.length > 0) {
+            await api.post(`/lists/${listId}/sync`, { changes: syncQueue });
+            // Remove sent items from queue.
+            // Better strategy for production: keep items in queue that failed to sync, but for this MVP clearing is ok on success.
+            set({ syncQueue: [] });
+          }
+
+          // Fetch latest state (which contains sorted zones)
+          const { data } = await api.get(`/lists/${listId}/items`);
+          if (data) {
+             set({
+               items: data.items || [],
+               zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
+             });
+          }
+        } catch (error) {
+          console.error("Sync failed, will retry later:", error);
+        }
+      }
+    }),
+    {
+      name: 'smart-shop-storage',
+    }
+  )
+);

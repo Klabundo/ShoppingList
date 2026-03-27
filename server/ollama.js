@@ -1,0 +1,122 @@
+const axios = require('axios');
+const db = require('./db/init');
+
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+
+/**
+ * Trigger optimization.
+ * This looks at all completed items in a list, sorted by their checked_at timestamp.
+ * It sends this chronological flow to Ollama, asking it to suggest a new zone order
+ * that minimizes walking back and forth.
+ */
+async function optimizeListZones(listId, model = 'qwen:30b') {
+  console.log(`[Optimizer] Starting optimization for list: ${listId} using model: ${model}`);
+
+  // 1. Get all checked items ordered by time
+  const checkedItems = db.prepare(`
+    SELECT name, zone, checked_at
+    FROM items
+    WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
+    ORDER BY checked_at ASC
+  `).all(listId);
+
+  if (checkedItems.length < 5) {
+     console.log(`[Optimizer] Not enough checked items (${checkedItems.length}) to optimize.`);
+     return;
+  }
+
+  // 2. Get current zones
+  const currentZones = db.prepare(`
+    SELECT zone_name FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC
+  `).all(listId).map(z => z.zone_name);
+
+  // 3. Prepare prompt
+  const journey = checkedItems.map((item, idx) => `${idx + 1}. ${item.name} (${item.zone})`).join('\n');
+  const zonesList = currentZones.join(', ');
+
+  const prompt = `
+Du bist ein Experte für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende des Einkaufs):
+
+${journey}
+
+Die aktuell verfügbaren Kategorien/Zonen sind:
+${zonesList}
+
+Basierend auf diesem chronologischen Laufweg, erstelle eine optimierte Reihenfolge dieser Kategorien. Das Ziel ist, dass der Nutzer beim nächsten Mal die Kategorien exakt in der Reihenfolge abläuft, in der er sie tatsächlich im Laden gefunden hat.
+
+Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimalen Reihenfolge. Verwende exakt die gleichen Kategorie-Namen wie oben angegeben. Keine anderen Wörter, keine Erklärungen.
+  `.trim();
+
+  // 4. Call Ollama
+  try {
+    console.log("[Optimizer] Requesting AI optimization...");
+    const response = await axios.post(OLLAMA_URL, {
+      model: model,
+      prompt: prompt,
+      stream: false
+    });
+
+    const output = response.data.response.trim();
+    console.log("[Optimizer] AI Response:", output);
+
+    // 5. Parse and update DB
+    // Simple parsing logic
+    const newOrder = output.split(',').map(s => s.trim()).filter(s => currentZones.includes(s));
+
+    // Add any missing zones to the end
+    currentZones.forEach(z => {
+      if (!newOrder.includes(z)) {
+        newOrder.push(z);
+      }
+    });
+
+    console.log("[Optimizer] Final applied order:", newOrder);
+
+    const stmtUpdate = db.prepare('UPDATE zones_order SET sort_order = ? WHERE list_id = ? AND zone_name = ?');
+    db.transaction(() => {
+       newOrder.forEach((zoneName, index) => {
+         stmtUpdate.run(index, listId, zoneName);
+       });
+    })();
+
+    console.log("[Optimizer] Done.");
+
+  } catch (error) {
+    console.error("[Optimizer] Failed to run optimization:", error.message);
+  }
+}
+
+// Function to classify a single new item (can be called synchronously when adding)
+async function classifyItem(itemName, model = 'qwen:30b') {
+  const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+  const prompt = `
+Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu:
+${defaultZones.join(', ')}
+
+Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
+  `.trim();
+
+  try {
+    const response = await axios.post(OLLAMA_URL, {
+      model: model,
+      prompt: prompt,
+      stream: false
+    });
+
+    let answer = response.data.response.trim();
+    if (defaultZones.includes(answer)) {
+      return answer;
+    }
+    // Fallback if AI hallucinates
+    const matched = defaultZones.find(z => answer.includes(z));
+    return matched || 'Kasse / Unbekannt';
+  } catch (error) {
+    console.log("[Ollama] Fallback for item classification used due to error");
+    return 'Kasse / Unbekannt'; // fallback
+  }
+}
+
+module.exports = {
+  optimizeListZones,
+  classifyItem
+};
