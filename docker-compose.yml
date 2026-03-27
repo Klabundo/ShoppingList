@@ -1,7 +1,8 @@
-version: "3.8"
 services:
   smart-shop:
-    build: .
+    build:
+      context: .
+      dockerfile: Containerfile
     container_name: smart-shop
     ports:
       - "8762:8762"
