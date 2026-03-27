@@ -1,4 +1,8 @@
-[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  enable debug logging with { debug: true }
+
+> server@1.0.0 start
+> node index.js
+
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
 PRAGMA journal_mode = WAL
 CREATE TABLE IF NOT EXISTS lists (
       id TEXT PRIMARY KEY,
@@ -31,5 +35,8 @@ CREATE TABLE IF NOT EXISTS zones_order (
 
 Database initialized successfully.
 [Scheduler] Starting optimization background jobs...
-Running in production mode: serving static files from /app/client/dist
+Running in development mode: API only
 Server running on port 8762
+[Models API] Failed to fetch models from Ollama, using mocks. Error:
+[Scheduler] Running optimization check...
+SELECT id, settings FROM lists

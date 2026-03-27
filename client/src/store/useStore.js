@@ -12,6 +12,7 @@ export const useStore = create(
       zones: ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'],
       settings: {
         ollamaModel: 'qwen:30b',
+        ollamaUrl: '',
       },
       syncQueue: [], // Stores changes to push when online
 

@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const db = require('./db/init');
 const { classifyItem } = require('./ollama');
+const axios = require('axios');
 const foodAPI = require('./foodApi');
 
 const app = express();
@@ -87,6 +88,7 @@ app.post('/api/lists/:id/sync', async (req, res) => {
                 const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
                 const settings = list ? JSON.parse(list.settings || '{}') : {};
                 const model = settings.ollamaModel || 'qwen:30b';
+                const url = settings.ollamaUrl || null;
 
                 let zone = 'Kasse / Unbekannt';
                 const productData = await foodAPI.lookupProduct(change.payload.name);
@@ -94,7 +96,7 @@ app.post('/api/lists/:id/sync', async (req, res) => {
                    zone = productData.zone;
                    change.payload.raw_api_data = productData.raw;
                 } else {
-                   zone = await classifyItem(change.payload.name, model);
+                   zone = await classifyItem(change.payload.name, model, url);
                 }
                 change.payload.zone = zone;
             } catch (err) {
@@ -154,6 +156,30 @@ app.get('/api/models', async (req, res) => {
         { name: "mistral:latest", size: 4100000000 }
       ]
     };
+
+    let baseUrl = req.query.url;
+    if (!baseUrl) {
+      const ollamaUrlEnv = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+      try {
+        const urlObj = new URL(ollamaUrlEnv);
+        baseUrl = `${urlObj.protocol}//${urlObj.host}`;
+      } catch (e) {
+        baseUrl = 'http://localhost:11434';
+      }
+    }
+
+    // Ensure no trailing slash
+    baseUrl = baseUrl.replace(/\/+$/, '');
+
+    try {
+      const response = await axios.get(`${baseUrl}/api/tags`, { timeout: 3000 });
+      if (response.data && response.data.models) {
+        return res.json({ models: response.data.models });
+      }
+    } catch (fetchError) {
+      console.error("[Models API] Failed to fetch models from Ollama, using mocks. Error:", fetchError.message);
+    }
+
     res.json(mockModels);
   } catch (error) {
     res.status(500).json({ error: error.message });
