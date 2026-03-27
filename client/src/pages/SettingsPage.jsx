@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Smartphone, Sparkles } from 'lucide-react';
 import api from '../api';
+import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
   const { settings, setSettings, listId } = useStore();
@@ -10,6 +11,7 @@ export default function SettingsPage() {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel);
+  const [copied, setCopied] = useState(false);
 
   const fetchModels = async () => {
     setLoading(true);
@@ -39,35 +41,64 @@ export default function SettingsPage() {
     navigate('/');
   };
 
+  const link = `${window.location.origin}/?list=${listId}`;
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
-    <div className="max-w-md mx-auto bg-white min-h-screen">
-      <header className="p-4 border-b flex items-center justify-between">
-        <button onClick={() => navigate('/')} className="p-2 text-gray-600 hover:bg-gray-100 rounded-full">
-          <ArrowLeft size={20} />
+    <div className="max-w-md mx-auto min-h-screen pb-24 dark:bg-[#121212] transition-colors duration-300">
+      <header className="sticky top-0 z-20 glass px-6 py-4 flex items-center justify-between border-b border-gray-200/50 dark:border-gray-800/50">
+        <button
+          onClick={() => navigate('/')}
+          className="p-2.5 bg-white/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-sm"
+        >
+          <ArrowLeft size={22} />
         </button>
-        <h1 className="text-xl font-bold text-gray-800">Einstellungen</h1>
+        <h1 className="text-xl font-semibold tracking-tight dark:text-white">Einstellungen</h1>
         <div className="w-10"></div>
       </header>
 
-      <div className="p-6 space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold mb-2">Listen-ID (Link)</h2>
-          <div className="bg-gray-100 p-3 rounded-lg text-sm font-mono break-all text-gray-600 border">
-            {window.location.origin}/?list={listId}
+      <div className="p-6 space-y-8 mt-4">
+        {/* Share Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 mb-4 text-blue-600 dark:text-blue-400">
+            <Share size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Mit Familie teilen</h2>
           </div>
-          <p className="text-xs text-gray-500 mt-2">Kopiere diesen Link, um die Liste mit anderen zu teilen.</p>
-        </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
+            Kopiere diesen Link, um zusammen in Echtzeit an der gleichen Einkaufsliste zu arbeiten.
+          </p>
+          <div
+            onClick={handleCopy}
+            className="bg-gray-50 dark:bg-black/50 p-4 rounded-2xl text-sm font-mono break-all text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors"
+          >
+            {link}
+          </div>
+          {copied && <p className="text-xs text-green-500 font-medium mt-3 text-center animate-pulse">Link kopiert!</p>}
+        </motion.div>
 
-        <div>
-          <div className="flex justify-between items-center mb-2">
-            <h2 className="text-lg font-semibold">Ollama KI-Modell</h2>
-            <button onClick={fetchModels} className="text-blue-600 p-1 hover:bg-blue-50 rounded" disabled={loading}>
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+        {/* AI Model Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-4 text-purple-600 dark:text-purple-400">
+            <div className="flex items-center gap-3">
+              <Sparkles size={24} />
+              <h2 className="text-lg font-semibold dark:text-gray-200">Ollama KI-Modell</h2>
+            </div>
+            <button onClick={fetchModels} className="p-2 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-full transition-colors" disabled={loading}>
+              <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
             </button>
           </div>
 
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+            Wähle das lokale Sprachmodell aus, das genutzt wird, um Artikel automatisch einzusortieren und deine Laufwege zu optimieren.
+          </p>
+
           <select
-            className="w-full border p-3 rounded-lg bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full border border-gray-200 dark:border-gray-700 p-4 rounded-2xl bg-gray-50 dark:bg-black/50 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-inner font-medium appearance-none"
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
           >
@@ -76,18 +107,20 @@ export default function SettingsPage() {
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))
             ) : (
-              <option value="qwen:30b">qwen:30b (Fallback)</option>
+              <option value="qwen:30b">qwen:30b (Standard)</option>
             )}
           </select>
-          <p className="text-xs text-gray-500 mt-2">Dieses Modell wird genutzt, um die Supermarkt-Laufwege intelligent zu sortieren.</p>
-        </div>
+        </motion.div>
 
-        <button
+        <motion.button
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2 }}
           onClick={handleSave}
-          className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 mt-8 hover:bg-blue-700 transition"
+          className="w-full bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 mt-8 shadow-lg shadow-blue-500/30 transform hover:scale-[1.02] active:scale-[0.98] transition-all"
         >
-          <Save size={20} /> Speichern
-        </button>
+          <Save size={22} strokeWidth={2.5} /> Einstellungen speichern
+        </motion.button>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const db = require('./db/init');
 const { classifyItem } = require('./ollama');
 const foodAPI = require('./foodApi');
@@ -9,10 +10,10 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8762;
 
 // =======================
-// ROUTES
+// API ROUTES
 // =======================
 
 // --- Lists ---
@@ -77,33 +78,25 @@ app.get('/api/lists/:id/settings', (req, res) => {
 // --- Items Sync (Frontend sends offline changes) ---
 app.post('/api/lists/:id/sync', async (req, res) => {
   const { id } = req.params;
-  const { changes } = req.body; // Array of operations: { type: 'ADD'|'UPDATE'|'DELETE', payload: { ... } }
+  const { changes } = req.body;
 
   try {
-    // Determine AI classification for new items asynchronously if they are unclassified
     for (const change of changes) {
         if (change.type === 'ADD' && change.payload.zone === 'Kasse / Unbekannt') {
             try {
-                // Determine model from list settings
                 const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
                 const settings = list ? JSON.parse(list.settings || '{}') : {};
                 const model = settings.ollamaModel || 'qwen:30b';
 
-                console.log(`[AI Classification] Classifying new item: ${change.payload.name} using ${model}`);
                 let zone = 'Kasse / Unbekannt';
-
-                // 1. Try Food API first
                 const productData = await foodAPI.lookupProduct(change.payload.name);
                 if (productData && productData.zone) {
                    zone = productData.zone;
                    change.payload.raw_api_data = productData.raw;
                 } else {
-                   // 2. Fallback to AI Classification
                    zone = await classifyItem(change.payload.name, model);
                 }
-
                 change.payload.zone = zone;
-                console.log(`[AI Classification] Item: ${change.payload.name} mapped to ${zone}`);
             } catch (err) {
                 console.error("[AI Classification] Failed, using fallback.", err);
             }
@@ -114,7 +107,6 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       changes.forEach(change => {
         const { type, payload } = change;
         if (type === 'ADD' || type === 'UPDATE') {
-          // Merge logic (upsert)
           const stmt = db.prepare(`
             INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
             VALUES (@id, @list_id, @name, @quantity, @checked, @checked_at, @zone, @raw_api_data, CURRENT_TIMESTAMP)
@@ -144,7 +136,6 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       });
     })();
 
-    // After sync, return latest state to confirm
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ success: true, items, zones });
@@ -154,11 +145,8 @@ app.post('/api/lists/:id/sync', async (req, res) => {
   }
 });
 
-// --- Ollama Models ---
 app.get('/api/models', async (req, res) => {
   try {
-    // In a real scenario, this fetches from http://localhost:11434/api/tags
-    // We'll mock it for now since Ollama might not be running locally in this env
     const mockModels = {
       models: [
         { name: "qwen:30b", size: 18000000000 },
@@ -174,6 +162,25 @@ app.get('/api/models', async (req, res) => {
 
 const { startJobScheduler } = require('./jobScheduler');
 startJobScheduler();
+
+// =======================
+// STATIC FILES
+// =======================
+if (process.env.NODE_ENV === 'production') {
+  console.log('Running in production mode: serving static files from /app/client/dist');
+  app.use(express.static(path.join(__dirname, '../client/dist')));
+
+  // In Express 5 path-to-regexp changed wildcards. We can use a catch-all route instead.
+  app.use((req, res, next) => {
+    // Only intercept requests not starting with /api/
+    if (req.path.startsWith('/api/')) {
+        return next();
+    }
+    res.sendFile(path.join(__dirname, '../client/dist/index.html'));
+  });
+} else {
+  console.log('Running in development mode: API only');
+}
 
 // Start server
 app.listen(PORT, () => {

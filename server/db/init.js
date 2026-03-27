@@ -1,7 +1,8 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const dbPath = path.resolve(__dirname, '../database.sqlite');
+const dbDir = process.env.DATABASE_DIR || path.resolve(__dirname, '..');
+const dbPath = path.join(dbDir, 'database.sqlite');
 const db = new Database(dbPath, { verbose: console.log });
 
 // Enable WAL mode for better concurrency

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { Plus, Check, Trash2, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 
 function SwipeableItem({ item, toggleItem, deleteItem }) {
   const [startX, setStartX] = useState(null);
@@ -35,10 +36,18 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
   };
 
   return (
-    <div className="relative overflow-hidden rounded-lg mb-2">
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, x: -100, transition: { duration: 0.2 } }}
+      whileHover={{ scale: 1.01 }}
+      whileTap={{ scale: 0.99 }}
+      className="relative overflow-hidden rounded-2xl mb-3 shadow-sm"
+    >
       {/* Background Delete Button (revealed on swipe) */}
-      <div className="absolute inset-y-0 right-0 w-24 bg-red-500 rounded-lg flex items-center justify-end pr-4 text-white">
-        <Trash2 size={20} />
+      <div className="absolute inset-y-0 right-0 w-24 bg-red-500 rounded-2xl flex items-center justify-end pr-5 text-white">
+        <Trash2 size={22} />
       </div>
 
       {/* Foreground List Item */}
@@ -49,20 +58,52 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
         onTouchEnd={handleTouchEnd}
         style={{
           transform: `translateX(${offsetX}px)`,
-          transition: startX === null ? 'transform 0.2s ease-out' : 'none'
+          transition: startX === null ? 'transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275)' : 'none'
         }}
-        className={`flex items-center justify-between p-3 rounded-lg shadow-sm border border-gray-100 ${item.checked ? 'bg-gray-100' : 'bg-white'}`}
+        className={`flex items-center justify-between p-4 rounded-2xl border ${
+          item.checked
+            ? 'bg-gray-50 border-transparent dark:bg-gray-800 dark:border-gray-700'
+            : 'bg-white border-gray-100 dark:bg-[#1e1e1e] dark:border-gray-800 shadow-sm'
+        }`}
       >
-        <div className="flex items-center gap-3 flex-1" onClick={() => toggleItem(item.id)}>
-          <div className={`w-6 h-6 rounded-full flex items-center justify-center ${item.checked ? 'bg-green-500 text-white' : 'border-2 border-gray-300'}`}>
-            {item.checked && <Check size={14} />}
+        <div className="flex items-center gap-4 flex-1 cursor-pointer" onClick={() => toggleItem(item.id)}>
+          {/* Checkbox circle */}
+          <div
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 shadow-inner ${
+              item.checked
+                ? 'bg-blue-500 text-white'
+                : 'border-2 border-gray-300 dark:border-gray-600 bg-transparent'
+            }`}
+          >
+            {item.checked && (
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ type: "spring", stiffness: 300, damping: 20 }}
+              >
+                <Check size={16} strokeWidth={3} />
+              </motion.div>
+            )}
           </div>
-          <span className={`text-lg ${item.checked ? 'text-gray-500 line-through' : 'text-gray-800'}`}>
-            {item.name} {item.quantity && <span className="text-sm text-gray-500 ml-1">({item.quantity})</span>}
+
+          {/* Text */}
+          <span className={`text-lg font-medium tracking-tight transition-all duration-300 ${
+            item.checked
+              ? 'text-gray-400 dark:text-gray-500 line-through'
+              : 'text-gray-800 dark:text-gray-100'
+          }`}>
+            {item.name}
+            {item.quantity && (
+              <span className={`text-sm font-normal ml-2 ${
+                item.checked ? 'text-gray-400 dark:text-gray-600' : 'text-gray-500 dark:text-gray-400'
+              }`}>
+                ({item.quantity})
+              </span>
+            )}
           </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -96,66 +137,86 @@ export default function ListPage() {
   const progress = items.length === 0 ? 0 : Math.round((doneItems.length / items.length) * 100);
 
   return (
-    <div className="max-w-md mx-auto bg-gray-50 min-h-screen pb-20 overflow-x-hidden">
-      {/* Header */}
-      <header className="bg-white p-4 shadow-sm sticky top-0 z-10 flex justify-between items-center">
+    <div className="max-w-md mx-auto min-h-screen pb-24 transition-colors duration-300 dark:bg-[#121212]">
+      {/* Sticky Header with Glassmorphism */}
+      <header className="sticky top-0 z-20 glass px-6 py-4 flex justify-between items-center border-b border-gray-200/50 dark:border-gray-800/50">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Smart Shop</h1>
-          <p className="text-xs text-gray-500">{doneItems.length} von {items.length} erledigt</p>
+          <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">Smart Shop</h1>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1">{doneItems.length} von {items.length} erledigt</p>
         </div>
-        <button onClick={() => navigate('/settings')} className="p-2 text-gray-600 rounded-full hover:bg-gray-100">
-          <Settings size={20} />
+        <button
+          onClick={() => navigate('/settings')}
+          className="p-2.5 bg-white/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-sm"
+        >
+          <Settings size={22} />
         </button>
       </header>
 
-      {/* Progress bar */}
-      <div className="h-1 w-full bg-gray-200">
-        <div className="h-1 bg-green-500 transition-all duration-300" style={{ width: `${progress}%` }}></div>
+      {/* Progress bar underneath header */}
+      <div className="h-1 w-full bg-gray-200 dark:bg-gray-800">
+        <div className="h-1 bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-500 ease-out" style={{ width: `${progress}%` }}></div>
       </div>
 
-      {/* Input */}
-      <form onSubmit={handleAdd} className="p-4 bg-white mb-4 shadow-sm flex gap-2">
-        <input
-          type="text"
-          placeholder="z.B. 2x Milch 1L"
-          className="flex-1 border p-3 rounded-lg text-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          value={newItemName}
-          onChange={(e) => setNewItemName(e.target.value)}
-        />
-        <button type="submit" className="bg-blue-600 text-white p-3 rounded-lg flex items-center justify-center">
-          <Plus size={24} />
-        </button>
-      </form>
+      <div className="px-5 pt-6">
+        {/* Input */}
+        <form onSubmit={handleAdd} className="mb-8 flex gap-3">
+          <input
+            type="text"
+            placeholder="Neuer Artikel (z.B. 2x Milch 1L)"
+            className="flex-1 p-4 rounded-2xl text-lg font-medium shadow-sm border border-transparent bg-white dark:bg-[#1e1e1e] dark:text-white dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all placeholder:font-normal"
+            value={newItemName}
+            onChange={(e) => setNewItemName(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="bg-gradient-to-br from-blue-500 to-blue-600 text-white p-4 rounded-2xl shadow-md shadow-blue-500/30 flex items-center justify-center hover:scale-105 active:scale-95 transition-all"
+          >
+            <Plus size={26} strokeWidth={2.5} />
+          </button>
+        </form>
 
-      {/* List by zones */}
-      <div className="px-4 pb-4">
-        {zones.map(zone => {
-          if (groupedItems[zone] && groupedItems[zone].length > 0) {
-            return (
-              <div key={zone} className="mb-6">
-                <h2 className="font-semibold text-gray-700 border-b border-gray-200 pb-1 mb-3 uppercase tracking-wider text-xs">{zone}</h2>
-                <div className="space-y-1">
-                  {groupedItems[zone].map(item => (
-                    <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
-                  ))}
+        {/* List by zones */}
+        <div className="pb-8">
+          <AnimatePresence>
+            {zones.map(zone => {
+              if (groupedItems[zone] && groupedItems[zone].length > 0) {
+                return (
+                  <motion.div layout key={zone} className="mb-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <h2 className="font-semibold text-blue-600 dark:text-blue-400 pb-2 mb-3 uppercase tracking-widest text-[11px] px-1 flex items-center">
+                      {zone}
+                    </h2>
+                    <div className="space-y-1">
+                      <AnimatePresence>
+                        {groupedItems[zone].map(item => (
+                          <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
+                        ))}
+                      </AnimatePresence>
+                    </div>
+                  </motion.div>
+                );
+              }
+              return null;
+            })}
+          </AnimatePresence>
+
+          {/* Done Section */}
+          <AnimatePresence>
+            {doneItems.length > 0 && (
+              <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-10 pt-6 border-t border-gray-200 dark:border-gray-800">
+                <h2 className="font-semibold text-gray-400 dark:text-gray-500 pb-2 mb-3 uppercase tracking-widest text-[11px] px-1">
+                  Erledigt
+                </h2>
+                <div className="space-y-1 opacity-70">
+                  <AnimatePresence>
+                    {doneItems.map(item => (
+                      <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
+                    ))}
+                  </AnimatePresence>
                 </div>
-              </div>
-            );
-          }
-          return null;
-        })}
-
-        {/* Done Section */}
-        {doneItems.length > 0 && (
-          <div className="mt-8 opacity-60">
-            <h2 className="font-semibold text-gray-500 border-b border-gray-200 pb-1 mb-3 uppercase tracking-wider text-xs">Erledigt</h2>
-            <div className="space-y-1">
-              {doneItems.map(item => (
-                <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
-              ))}
-            </div>
-          </div>
-        )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );
