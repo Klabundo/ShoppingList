@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Sparkles } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 
@@ -28,6 +28,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     fetchModels();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSave = async () => {
@@ -37,7 +38,7 @@ export default function SettingsPage() {
         await api.post(`/lists/${listId}/settings`, { settings: { ollamaModel: selectedModel, ollamaUrl: selectedUrl } });
       }
     } catch(err) {
-      console.error("Failed to save settings to server");
+      console.error("Failed to save settings to server", err);
     }
     navigate('/');
   };
