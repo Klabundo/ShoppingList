@@ -43,7 +43,7 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
       exit={{ opacity: 0, x: -100, transition: { duration: 0.2 } }}
       whileHover={{ scale: 1.01 }}
       whileTap={{ scale: 0.99 }}
-      className="relative overflow-hidden rounded-2xl mb-3 shadow-sm"
+      className="relative overflow-hidden rounded-2xl mb-3 shadow-sm group"
     >
       {/* Background Delete Button (revealed on swipe) */}
       <div className="absolute inset-y-0 right-0 w-24 bg-red-500 rounded-2xl flex items-center justify-end pr-5 text-white">
@@ -102,6 +102,15 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
             )}
           </span>
         </div>
+
+        {/* Desktop Delete Button (visible on hover) */}
+        <button
+          onClick={(e) => { e.stopPropagation(); deleteItem(item.id); }}
+          className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20"
+          aria-label="Artikel löschen"
+        >
+          <Trash2 size={20} />
+        </button>
       </div>
     </motion.div>
   );

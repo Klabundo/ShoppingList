@@ -44,16 +44,22 @@ async function optimizeListZones(listId, model = 'qwen:30b', ollamaUrl = null) {
   const zonesList = currentZones.join(', ');
 
   const prompt = `
-Du bist ein Experte für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende des Einkaufs):
+Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende):
 
 ${journey}
 
 Die aktuell verfügbaren Kategorien/Zonen sind:
 ${zonesList}
 
-Basierend auf diesem chronologischen Laufweg, erstelle eine optimierte Reihenfolge dieser Kategorien. Das Ziel ist, dass der Nutzer beim nächsten Mal die Kategorien exakt in der Reihenfolge abläuft, in der er sie tatsächlich im Laden gefunden hat.
+Deine Aufgaben:
+1. Erstelle eine optimierte Reihenfolge dieser Kategorien, basierend darauf, wann die meisten Artikel der jeweiligen Kategorie abgehakt wurden.
+2. Identifiziere Artikel, die völlig außerhalb ihrer typischen Zone abgehakt wurden (z. B. "Milch" wurde ganz am Anfang bei "Obst & Gemüse" abgehakt). Weise diesen Artikeln eine passendere Kategorie aus der Liste zu, damit der Nutzer beim nächsten Mal nicht mehr kreuz und quer laufen muss.
 
-Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimalen Reihenfolge. Verwende exakt die gleichen Kategorie-Namen wie oben angegeben. Keine anderen Wörter, keine Erklärungen.
+Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown (z.B. keine \`\`\`json Blöcke), keine Erklärungen:
+{
+  "zoneOrder": ["Kategorie 1", "Kategorie 2", ...],
+  "itemReassignments": [{"itemName": "Artikelname", "newZone": "Kategorie X"}]
+}
   `.trim();
 
   // 4. Call Ollama
@@ -63,15 +69,32 @@ Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimal
     const response = await axios.post(finalUrl, {
       model: model,
       prompt: prompt,
-      stream: false
+      stream: false,
+      format: "json"
     });
 
-    const output = response.data.response.trim();
+    let output = response.data.response.trim();
     console.log("[Optimizer] AI Response:", output);
 
+    // Sometimes models wrap in markdown anyway
+    if (output.startsWith("\`\`\`json")) {
+       output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
+    }
+
     // 5. Parse and update DB
-    // Simple parsing logic
-    const newOrder = output.split(',').map(s => s.trim()).filter(s => currentZones.includes(s));
+    let result;
+    try {
+      result = JSON.parse(output);
+    } catch (e) {
+      console.error("[Optimizer] Failed to parse AI JSON response:", e.message);
+      return;
+    }
+
+    const aiOrder = result.zoneOrder || [];
+    const reassignments = result.itemReassignments || [];
+
+    // Filter valid zones
+    const newOrder = aiOrder.map(s => s.trim()).filter(s => currentZones.includes(s));
 
     // Add any missing zones to the end
     currentZones.forEach(z => {
@@ -81,11 +104,23 @@ Antworte NUR mit einer kommagetrennten Liste der Kategorien in der neuen optimal
     });
 
     console.log("[Optimizer] Final applied order:", newOrder);
+    console.log("[Optimizer] Applied reassignments:", reassignments);
 
-    const stmtUpdate = db.prepare('UPDATE zones_order SET sort_order = ? WHERE list_id = ? AND zone_name = ?');
+    const stmtUpdateZoneOrder = db.prepare('UPDATE zones_order SET sort_order = ? WHERE list_id = ? AND zone_name = ?');
+    const stmtUpdateItemZone = db.prepare('UPDATE items SET zone = ? WHERE list_id = ? AND name = ?');
+
     db.transaction(() => {
+       // 1. Update Zone Order
        newOrder.forEach((zoneName, index) => {
-         stmtUpdate.run(index, listId, zoneName);
+         stmtUpdateZoneOrder.run(index, listId, zoneName);
+       });
+
+       // 2. Update Item Zones (re-assignment based on learning)
+       reassignments.forEach((reassignment) => {
+          if (reassignment.itemName && currentZones.includes(reassignment.newZone)) {
+            // Update all checked and unchecked instances of this item name in the list
+            stmtUpdateItemZone.run(reassignment.newZone, listId, reassignment.itemName);
+          }
        });
     })();
 

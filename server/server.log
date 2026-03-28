@@ -2,7 +2,7 @@
 > server@1.0.0 start
 > node index.js
 
-[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚡️ secrets for agents: https://dotenvx.com/as2
 PRAGMA journal_mode = WAL
 CREATE TABLE IF NOT EXISTS lists (
       id TEXT PRIMARY KEY,
@@ -37,6 +37,22 @@ Database initialized successfully.
 [Scheduler] Starting optimization background jobs...
 Running in development mode: API only
 Server running on port 8762
-[Models API] Failed to fetch models from Ollama, using mocks. Error:
+[Models API] Failed to fetch models from Ollama at http://invalid-url-that-fails.com. Error: getaddrinfo ENOTFOUND invalid-url-that-fails.com
 [Scheduler] Running optimization check...
 SELECT id, settings FROM lists
+SELECT id FROM lists WHERE id = 'new-shared-id-123'
+INSERT OR IGNORE INTO lists (id) VALUES ('new-shared-id-123')
+BEGIN
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('new-shared-id-123', 'Eingang / Obst & Gemüse', 0.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('new-shared-id-123', 'Kühlregal', 1.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('new-shared-id-123', 'Tiefkühl', 2.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('new-shared-id-123', 'Getränke', 3.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('new-shared-id-123', 'Kasse / Unbekannt', 4.0)
+COMMIT
+BEGIN
+COMMIT
+SELECT * FROM items WHERE list_id = 'new-shared-id-123'
+SELECT * FROM zones_order WHERE list_id = 'new-shared-id-123' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'new-shared-id-123'
+SELECT * FROM items WHERE list_id = 'new-shared-id-123'
+SELECT * FROM zones_order WHERE list_id = 'new-shared-id-123' ORDER BY sort_order ASC
