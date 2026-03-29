@@ -162,7 +162,65 @@ Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
   }
 }
 
+async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null) {
+  const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+  const itemsList = itemNames.map((name, idx) => `${idx + 1}. ${name}`).join('\n');
+  const prompt = `
+Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein:
+Verfügbare Kategorien: ${defaultZones.join(', ')}
+
+Artikel:
+${itemsList}
+
+Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown (z.B. keine \`\`\`json Blöcke), keine Erklärungen:
+{
+  "classifications": [{"itemName": "Artikelname", "zone": "Kategorie"}]
+}
+  `.trim();
+
+  try {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    console.log(`[Bulk Classification] Requesting AI classification for ${itemNames.length} items from ${finalUrl}...`);
+    const response = await axios.post(finalUrl, {
+      model: model,
+      prompt: prompt,
+      stream: false,
+      format: "json"
+    });
+
+    let output = response.data.response.trim();
+    if (output.startsWith("\`\`\`json")) {
+       output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
+    }
+
+    let result;
+    try {
+      result = JSON.parse(output);
+    } catch (e) {
+      console.error("[Bulk Classification] Failed to parse AI JSON response:", e.message);
+      return [];
+    }
+
+    const classifications = result.classifications || [];
+
+    // Clean up valid zones
+    return classifications.map(c => {
+      let zone = c.zone;
+      if (!defaultZones.includes(zone)) {
+         const matched = defaultZones.find(z => zone.includes(z));
+         zone = matched || 'Kasse / Unbekannt';
+      }
+      return { itemName: c.itemName, zone };
+    });
+
+  } catch (error) {
+    console.error("[Bulk Classification] Fallback for item classification used due to error", error.message);
+    return [];
+  }
+}
+
 module.exports = {
   optimizeListZones,
-  classifyItem
+  classifyItem,
+  classifyItemsBulk
 };

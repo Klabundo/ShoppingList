@@ -15,6 +15,7 @@ export const useStore = create(
         ollamaUrl: '',
       },
       syncQueue: [], // Stores changes to push when online
+      isSorting: false,
 
       setListId: (id) => set({ listId: id }),
 
@@ -89,6 +90,29 @@ export const useStore = create(
           }
         } catch (error) {
           console.error("Sync failed, will retry later:", error);
+        }
+      },
+
+      sortItems: async () => {
+        const { listId, syncWithServer } = get();
+        if (!listId) return;
+
+        set({ isSorting: true });
+        try {
+          // Push any pending additions first
+          await syncWithServer();
+
+          const { data } = await api.post(`/lists/${listId}/sort`);
+          if (data && data.success) {
+            set((state) => ({
+              items: data.items || state.items,
+              zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : state.zones
+            }));
+          }
+        } catch (error) {
+          console.error("Sorting failed:", error);
+        } finally {
+          set({ isSorting: false });
         }
       }
     }),

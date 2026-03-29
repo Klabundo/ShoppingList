@@ -117,7 +117,7 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
 }
 
 export default function ListPage() {
-  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer } = useStore();
+  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortItems } = useStore();
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
   const navigate = useNavigate();
@@ -191,9 +191,21 @@ export default function ListPage() {
               if (groupedItems[zone] && groupedItems[zone].length > 0) {
                 return (
                   <motion.div layout key={zone} className="mb-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    <h2 className="font-semibold text-blue-600 dark:text-blue-400 pb-2 mb-3 uppercase tracking-widest text-[11px] px-1 flex items-center">
-                      {zone}
-                    </h2>
+                    <div className="flex justify-between items-center pb-2 mb-3 px-1">
+                      <h2 className="font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-widest text-[11px] flex items-center">
+                        {zone}
+                      </h2>
+                      {zone === 'Kasse / Unbekannt' && (
+                        <button
+                          onClick={() => sortItems()}
+                          disabled={isSorting}
+                          className="text-xs font-medium px-3 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-800/40 transition-colors disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {isSorting && <div className="w-3 h-3 border-2 border-blue-600 dark:border-blue-400 border-t-transparent rounded-full animate-spin"></div>}
+                          {isSorting ? 'Sortiere...' : 'Sortieren'}
+                        </button>
+                      )}
+                    </div>
                     <div className="space-y-1">
                       <AnimatePresence>
                         {groupedItems[zone].map(item => (
