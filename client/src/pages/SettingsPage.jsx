@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Sparkles } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Sparkles, Activity } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing } = useStore();
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -83,8 +83,41 @@ export default function SettingsPage() {
           {copied && <p className="text-xs text-green-500 font-medium mt-3 text-center animate-pulse">Link kopiert!</p>}
         </motion.div>
 
-        {/* AI Model Section */}
+        {/* Analysis Section */}
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 mb-4 text-emerald-600 dark:text-emerald-400">
+            <Activity size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Einkaufs-Analyse</h2>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+            Analysiere deinen letzten Einkauf, um Laufweg-Ineffizienzen zu erkennen und deinen Weg durch den Supermarkt zu optimieren.
+          </p>
+
+          <button
+            onClick={analyzeTrip}
+            disabled={isAnalyzing}
+            className="w-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors mb-4 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isAnalyzing ? (
+              <RefreshCw size={20} className="animate-spin" />
+            ) : (
+              <Activity size={20} />
+            )}
+            {isAnalyzing ? 'Analysiere...' : 'Einkauf analysieren'}
+          </button>
+
+          {settings.lastAnalysis && (
+            <div className="mt-4 p-4 bg-gray-50 dark:bg-black/30 rounded-2xl border border-gray-100 dark:border-gray-800">
+              <h3 className="text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">Letzte Analyse:</h3>
+              <pre className="text-xs whitespace-pre-wrap font-mono text-gray-600 dark:text-gray-400 overflow-x-auto">
+                {settings.lastAnalysis}
+              </pre>
+            </div>
+          )}
+        </motion.div>
+
+        {/* AI Model Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center justify-between mb-4 text-purple-600 dark:text-purple-400">
             <div className="flex items-center gap-3">
               <Sparkles size={24} />
@@ -130,7 +163,7 @@ export default function SettingsPage() {
         <motion.button
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2 }}
+          transition={{ delay: 0.3 }}
           onClick={handleSave}
           className="w-full bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 mt-8 shadow-lg shadow-blue-500/30 transform hover:scale-[1.02] active:scale-[0.98] transition-all"
         >
