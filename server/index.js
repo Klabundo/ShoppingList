@@ -89,6 +89,18 @@ app.get('/api/lists/:id/settings', (req, res) => {
 });
 
 
+// --- Reset List ---
+app.delete('/api/lists/:id/items', (req, res) => {
+  const { id } = req.params;
+  try {
+    const stmt = db.prepare('DELETE FROM items WHERE list_id = ?');
+    stmt.run(id);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // --- Items Sync (Frontend sends offline changes) ---
 app.post('/api/lists/:id/sync', async (req, res) => {
   const { id } = req.params;
