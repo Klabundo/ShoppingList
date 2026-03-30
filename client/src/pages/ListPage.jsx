@@ -117,7 +117,7 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
 }
 
 export default function ListPage() {
-  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData } = useStore();
+  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData, importFromNorish, isImportingNorish, settings } = useStore();
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
   const navigate = useNavigate();
@@ -219,6 +219,27 @@ export default function ListPage() {
               return null;
             })}
           </AnimatePresence>
+
+          {/* Action Buttons (like Norish Import) */}
+          {settings.norishUrl && settings.norishApiKey && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center mb-8 px-1">
+              <button
+                onClick={async () => {
+                  await importFromNorish();
+                  syncWithServer();
+                }}
+                disabled={isImportingNorish || isSorting}
+                className="px-6 py-2.5 w-full bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-orange-900/20 dark:text-orange-400 dark:hover:bg-orange-900/40 rounded-2xl text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {(isImportingNorish || isSorting) ? (
+                  <div className="w-4 h-4 border-2 border-orange-600 dark:border-orange-400 border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h10"/><path d="M9 8v8"/><path d="M15 8v8"/><path d="M22 12h-3"/><path d="m19 9-3 3 3 3"/></svg>
+                )}
+                {isImportingNorish ? 'Importiere...' : isSorting ? `Sortiere (${sortProgress}/${sortTotal})` : 'Norish Liste laden & sortieren'}
+              </button>
+            </motion.div>
+          )}
 
           {/* Empty State */}
           {items.length === 0 && (

@@ -358,6 +358,81 @@ app.post('/api/lists/:id/optimize', async (req, res) => {
   }
 });
 
+app.post('/api/lists/:id/norish-import', async (req, res) => {
+  const { id } = req.params;
+  const { url, token } = req.body;
+
+  if (!url || !token) {
+    return res.status(400).json({ error: 'URL and token are required' });
+  }
+
+  try {
+    let baseUrl = url.replace(/\/+$/, '');
+    const norishApiUrl = `${baseUrl}/api/trpc/groceries.list`;
+
+    console.log(`[Norish] Fetching groceries from ${norishApiUrl}`);
+
+    const response = await axios.get(norishApiUrl, {
+      headers: {
+        'x-api-key': token,
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/json'
+      },
+      timeout: 10000
+    });
+
+    if (response.data && response.data.result && response.data.result.data && response.data.result.data.json) {
+       const groceries = response.data.result.data.json;
+
+       let addedCount = 0;
+
+       db.transaction(() => {
+         const stmtInsert = db.prepare(`
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES (@id, @list_id, @name, @quantity, @checked, null, @zone, @raw_api_data, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO NOTHING
+         `);
+
+         groceries.forEach(grocery => {
+           // Skip groceries that are marked as done
+           if (grocery.done) return;
+
+           const itemName = grocery.name || 'Unbekannt';
+
+           // Generate a pseudo-random ID to avoid conflicts, or use Norish ID if we want to sync
+           const itemId = grocery.id ? `norish-${grocery.id}` : Math.random().toString(36).substring(2, 9);
+
+           stmtInsert.run({
+             id: itemId,
+             list_id: id,
+             name: itemName,
+             quantity: '', // Norish doesn't seem to have a flat quantity field based on typical schemas, or it's handled differently
+             checked: 0,
+             zone: 'Kasse / Unbekannt',
+             raw_api_data: JSON.stringify(grocery)
+           });
+
+           addedCount++;
+         });
+       })();
+
+       console.log(`[Norish] Imported ${addedCount} items into list ${id}`);
+
+       const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+       const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+
+       res.json({ success: true, items, zones, addedCount });
+    } else {
+       console.error("[Norish] Unexpected API response format:", response.data);
+       res.status(500).json({ error: 'Unexpected API response format from Norish' });
+    }
+
+  } catch (error) {
+    console.error("[Norish] Failed to fetch or import groceries:", error.message);
+    res.status(500).json({ error: 'Failed to import from Norish' });
+  }
+});
+
 // =======================
 // STATIC FILES
 // =======================
