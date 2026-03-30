@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Sparkles, Activity } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Sparkles, Activity, Cpu, Globe, Key, Check, Loader2 } from 'lucide-react';
+
+const OPENAI_MODELS = [
+  { id: 'gpt-4o', name: 'GPT-4o', description: 'Fast' },
+  { id: 'gpt-4-turbo', name: 'GPT-4 Turbo', description: 'Fast responses' },
+  { id: 'gpt-3.5-turbo', name: 'GPT-3.5 Turbo', description: 'Efficient' },
+];
 import api from '../api';
 import { motion } from 'framer-motion';
 
@@ -10,7 +16,9 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [selectedModel, setSelectedModel] = useState(settings.ollamaModel);
+  const [provider, setProvider] = useState(settings.provider || 'ollama');
+  const [apiKey, setApiKey] = useState(settings.apiKey || '');
+  const [selectedModel, setSelectedModel] = useState(settings.ollamaModel || 'qwen:30b');
   const [selectedUrl, setSelectedUrl] = useState(settings.ollamaUrl || '');
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -20,10 +28,16 @@ export default function SettingsPage() {
     setErrorMsg('');
     try {
       const { data } = await api.get('/models' + (selectedUrl ? `?url=${encodeURIComponent(selectedUrl)}` : ''));
-      setModels(data.models || []);
+      const fetchedModels = data.models || [];
+      if (fetchedModels.length === 0) {
+        setModels([{ name: "qwen:30b", size: 0 }]);
+      } else {
+        setModels(fetchedModels);
+      }
     } catch (error) {
       console.error("Failed to fetch models", error);
-      setErrorMsg(error.response?.data?.error || "Verbindung zum Modell-Server fehlgeschlagen.");
+      setErrorMsg(error.response?.data?.error || "Verbindung fehlgeschlagen.");
+      setModels([{ name: "Connection Failed", size: 0 }]);
     } finally {
       setLoading(false);
     }
@@ -35,10 +49,11 @@ export default function SettingsPage() {
   }, []);
 
   const handleSave = async () => {
-    setSettings({ ollamaModel: selectedModel, ollamaUrl: selectedUrl });
+    const updatedSettings = { ollamaModel: selectedModel, ollamaUrl: selectedUrl, provider, apiKey };
+    setSettings(updatedSettings);
     try {
       if (listId) {
-        await api.post(`/lists/${listId}/settings`, { settings: { ollamaModel: selectedModel, ollamaUrl: selectedUrl } });
+        await api.post(`/lists/${listId}/settings`, { settings: updatedSettings });
       }
     } catch(err) {
       console.error("Failed to save settings to server", err);
@@ -121,59 +136,141 @@ export default function SettingsPage() {
 
         {/* AI Model Section */}
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
-          <div className="flex items-center justify-between mb-4 text-purple-600 dark:text-purple-400">
-            <div className="flex items-center gap-3">
-              <Sparkles size={24} />
-              <h2 className="text-lg font-semibold dark:text-gray-200">Ollama KI-Modell</h2>
-            </div>
-            <button onClick={fetchModels} className="p-2 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-full transition-colors" disabled={loading}>
-              <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
-            </button>
+          <div className="flex items-center gap-3 mb-6 text-purple-600 dark:text-purple-400">
+            <Cpu size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">KI Modell Selector</h2>
           </div>
 
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
-            Wähle das lokale Sprachmodell und die URL aus, die genutzt werden, um Artikel automatisch einzusortieren und deine Laufwege zu optimieren.
-          </p>
-
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ollama URL (Optional)</label>
-            <input
-              type="text"
-              placeholder="z.B. http://192.168.1.100:11434"
-              className={`w-full border ${errorMsg ? 'border-red-300 focus:ring-red-500/50' : 'border-gray-200 dark:border-gray-700 focus:ring-purple-500/50'} p-4 rounded-2xl bg-gray-50 dark:bg-black/50 text-gray-800 dark:text-gray-200 focus:ring-2 outline-none transition-all shadow-inner font-medium`}
-              value={selectedUrl}
-              onChange={(e) => setSelectedUrl(e.target.value)}
-              onBlur={fetchModels}
-            />
-            {errorMsg && (
-              <p className="text-red-500 text-sm mt-2">{errorMsg}</p>
-            )}
-          </div>
-
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">KI Modell</label>
-          <select
-            className="w-full border border-gray-200 dark:border-gray-700 p-4 rounded-2xl bg-gray-50 dark:bg-black/50 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-inner font-medium appearance-none"
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-          >
-            {models.length > 0 ? (
-              <>
-                {!models.find(m => m.name === selectedModel) && (
-                  <option value={selectedModel}>{selectedModel}</option>
-                )}
-                {models.map(m => (
-                  <option key={m.name} value={m.name}>{m.name}</option>
+          <div className="space-y-6">
+            {/* Provider Selection */}
+            <div className="space-y-3">
+              <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">Provider</label>
+              <div className="flex gap-2">
+                {['openai', 'ollama'].map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => {
+                      setProvider(p);
+                      const newModel = p === 'openai' ? 'gpt-4o' : (models[0]?.name && models[0]?.name !== 'Connection Failed' ? models[0].name : 'qwen:30b');
+                      setSelectedModel(newModel);
+                    }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-sm transition-all duration-300 border ${
+                      provider === p
+                        ? 'bg-purple-100 border-purple-300 text-purple-700 dark:bg-purple-900/40 dark:border-purple-500/50 dark:text-purple-300 font-semibold shadow-sm'
+                        : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100 dark:bg-black/30 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-black/50'
+                    }`}
+                  >
+                    {p === 'openai' ? <Sparkles className="w-4 h-4" /> : <Cpu className="w-4 h-4" />}
+                    <span className="capitalize">{p}</span>
+                    {provider === p && <Check className="w-4 h-4" />}
+                  </button>
                 ))}
-              </>
+              </div>
+            </div>
+
+            {/* Provider Settings */}
+            {provider === 'openai' ? (
+              <div className="space-y-5 animate-in fade-in slide-in-from-top-2">
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-2">
+                    <Key className="w-3.5 h-3.5" /> API Key
+                  </label>
+                  <input
+                    type="password"
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    placeholder="sk-..."
+                    className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-colors font-medium shadow-inner"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">Model</label>
+                  <div className="space-y-2">
+                    {OPENAI_MODELS.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setSelectedModel(m.id)}
+                        className={`w-full flex items-center justify-between p-4 rounded-2xl text-left border transition-all ${
+                          selectedModel === m.id 
+                            ? 'bg-purple-100 border-purple-300 dark:bg-purple-900/30 dark:border-purple-500/40 shadow-sm' 
+                            : 'bg-gray-50 border-gray-200 hover:bg-gray-100 dark:bg-black/30 dark:border-gray-700 dark:hover:bg-black/50'
+                        }`}
+                      >
+                        <div>
+                          <span className={`text-sm font-semibold ${selectedModel === m.id ? 'text-purple-700 dark:text-purple-300' : 'text-gray-700 dark:text-gray-300'}`}>{m.name}</span>
+                          <span className="text-xs text-gray-500 dark:text-gray-500 ml-2">{m.description}</span>
+                        </div>
+                        {selectedModel === m.id && <Check className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             ) : (
-              <>
-                {selectedModel !== "qwen:30b" && (
-                  <option value={selectedModel}>{selectedModel}</option>
-                )}
-                <option value="qwen:30b">qwen:30b (Standard)</option>
-              </>
+              <div className="space-y-5 animate-in fade-in slide-in-from-top-2">
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-2">
+                    <Globe className="w-3.5 h-3.5" /> Ollama URL
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={selectedUrl}
+                      onChange={(e) => setSelectedUrl(e.target.value)}
+                      placeholder="http://localhost:11434"
+                      className="flex-1 px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-colors text-sm font-mono shadow-inner"
+                    />
+                    <button
+                      onClick={fetchModels}
+                      className="px-4 rounded-2xl bg-purple-100 text-purple-600 hover:bg-purple-200 dark:bg-purple-900/40 dark:text-purple-400 dark:hover:bg-purple-900/60 transition-colors shadow-sm focus:outline-none"
+                    >
+                      {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <RefreshCw className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  {errorMsg && <p className="text-red-500 text-xs font-semibold mt-1 px-1">{errorMsg}</p>}
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">Local Models</label>
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {models.map((m) => (
+                      <button
+                        key={m.name}
+                        onClick={() => {
+                          if (m.name !== "Connection Failed") {
+                            setSelectedModel(m.name);
+                          }
+                        }}
+                        disabled={m.name === "Connection Failed"}
+                        className={`w-full flex items-center justify-between p-4 rounded-2xl text-left border transition-all ${
+                          selectedModel === m.name 
+                            ? 'bg-purple-100 border-purple-300 dark:bg-purple-900/30 dark:border-purple-500/40 shadow-sm' 
+                            : 'bg-gray-50 border-gray-200 hover:bg-gray-100 dark:bg-black/30 dark:border-gray-700 dark:hover:bg-black/50'
+                        } ${m.name === "Connection Failed" ? 'opacity-50 cursor-not-allowed border-red-300 dark:border-red-900/50' : ''}`}
+                      >
+                        <div>
+                          <span className={`text-sm font-mono font-medium ${m.name === "Connection Failed" ? 'text-red-500' : (selectedModel === m.name ? 'text-purple-700 dark:text-purple-300' : 'text-gray-700 dark:text-gray-300')}`}>{m.name}</span>
+                          {m.size > 0 && <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">{(m.size / 1e9).toFixed(1)} GB</span>}
+                        </div>
+                        {selectedModel === m.name && m.name !== "Connection Failed" && <Check className="w-5 h-5 text-purple-600 dark:text-purple-400" />}
+                      </button>
+                    ))}
+                    {!models.find(m => m.name === selectedModel) && provider === 'ollama' && selectedModel && selectedModel !== 'Connection Failed' && (
+                       <button
+                         onClick={() => setSelectedModel(selectedModel)}
+                         className="w-full flex items-center justify-between p-4 rounded-2xl text-left border bg-purple-100 border-purple-300 dark:bg-purple-900/30 dark:border-purple-500/40 shadow-sm"
+                       >
+                         <div>
+                           <span className="text-sm font-mono font-medium text-purple-700 dark:text-purple-300">{selectedModel}</span>
+                           <span className="text-xs text-gray-400 dark:text-gray-500 ml-2">(Gespeichert)</span>
+                         </div>
+                         <Check className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                       </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
-          </select>
+          </div>
         </motion.div>
 
         <motion.button

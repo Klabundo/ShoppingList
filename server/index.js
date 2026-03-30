@@ -156,8 +156,6 @@ app.post('/api/lists/:id/sort', async (req, res) => {
   try {
     const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
     const settings = list ? JSON.parse(list.settings || '{}') : {};
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     // Get all unchecked items in the unknown zone
     const itemsToSort = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND checked = 0 AND zone = ?').all(id, 'Kasse / Unbekannt');
@@ -169,7 +167,7 @@ app.post('/api/lists/:id/sort', async (req, res) => {
     }
 
     const itemNames = itemsToSort.map(item => item.name);
-    const classifications = await classifyItemsBulk(itemNames, model, url);
+    const classifications = await classifyItemsBulk(itemNames, settings);
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
@@ -242,11 +240,9 @@ app.post('/api/lists/:id/analyze', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const { analyzeShoppingTrip } = require('./ollama');
-    const analysis = await analyzeShoppingTrip(id, model, url);
+    const analysis = await analyzeShoppingTrip(id, settings);
 
     if (analysis) {
       settings.lastAnalysis = analysis;
