@@ -13,14 +13,17 @@ export default function SettingsPage() {
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel);
   const [selectedUrl, setSelectedUrl] = useState(settings.ollamaUrl || '');
   const [copied, setCopied] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const fetchModels = async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
       const { data } = await api.get('/models' + (selectedUrl ? `?url=${encodeURIComponent(selectedUrl)}` : ''));
       setModels(data.models || []);
     } catch (error) {
       console.error("Failed to fetch models", error);
+      setErrorMsg(error.response?.data?.error || "Verbindung zum Modell-Server fehlgeschlagen.");
     } finally {
       setLoading(false);
     }
@@ -137,11 +140,14 @@ export default function SettingsPage() {
             <input
               type="text"
               placeholder="z.B. http://192.168.1.100:11434"
-              className="w-full border border-gray-200 dark:border-gray-700 p-4 rounded-2xl bg-gray-50 dark:bg-black/50 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-purple-500/50 outline-none transition-all shadow-inner font-medium"
+              className={`w-full border ${errorMsg ? 'border-red-300 focus:ring-red-500/50' : 'border-gray-200 dark:border-gray-700 focus:ring-purple-500/50'} p-4 rounded-2xl bg-gray-50 dark:bg-black/50 text-gray-800 dark:text-gray-200 focus:ring-2 outline-none transition-all shadow-inner font-medium`}
               value={selectedUrl}
               onChange={(e) => setSelectedUrl(e.target.value)}
               onBlur={fetchModels}
             />
+            {errorMsg && (
+              <p className="text-red-500 text-sm mt-2">{errorMsg}</p>
+            )}
           </div>
 
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">KI Modell</label>
