@@ -150,6 +150,45 @@ app.post('/api/lists/:id/sync', async (req, res) => {
   }
 });
 
+app.post('/api/lists/:id/sort-item', async (req, res) => {
+  const { id } = req.params;
+  const { itemId } = req.body;
+
+  try {
+    if (!itemId) {
+      return res.status(400).json({ error: 'itemId is required' });
+    }
+
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    const settings = list ? JSON.parse(list.settings || '{}') : {};
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
+
+    const item = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND id = ? AND checked = 0 AND zone = ?').get(id, itemId, 'Kasse / Unbekannt');
+
+    if (!item) {
+       const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+       const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+       return res.json({ success: true, message: 'Item already sorted or not found', items, zones });
+    }
+
+    const classification = await classifyItem(item.name, model, url);
+
+    if (classification) {
+       const stmtUpdate = db.prepare('UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND id = ?');
+       stmtUpdate.run(classification, id, item.id);
+    }
+
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    res.json({ success: true, items, zones });
+
+  } catch (error) {
+    console.error("Sort Item error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/lists/:id/sort', async (req, res) => {
   const { id } = req.params;
 

@@ -16,6 +16,8 @@ export const useStore = create(
       },
       syncQueue: [], // Stores changes to push when online
       isSorting: false,
+      sortProgress: 0,
+      sortTotal: 0,
       isAnalyzing: false,
       isOptimizing: false,
 
@@ -69,6 +71,34 @@ export const useStore = create(
         syncQueue: [...state.syncQueue, { type: 'DELETE', payload: { id } }]
       })),
 
+      addTestData: () => set((state) => {
+        const testItems = [
+          { name: 'Äpfel', quantity: '1kg' },
+          { name: 'Milch', quantity: '2L' },
+          { name: 'Pizza', quantity: '2x' },
+          { name: 'Brot', quantity: '1 Laib' },
+          { name: 'Eier', quantity: '10 Stück' }
+        ];
+
+        const newItems = testItems.map(item => ({
+          id: generateId(),
+          list_id: state.listId,
+          name: item.name,
+          quantity: item.quantity,
+          checked: false,
+          checked_at: null,
+          zone: 'Kasse / Unbekannt',
+          raw_api_data: null
+        }));
+
+        const syncQueueAdditions = newItems.map(item => ({ type: 'ADD', payload: item }));
+
+        return {
+          items: [...state.items, ...newItems],
+          syncQueue: [...state.syncQueue, ...syncQueueAdditions]
+        };
+      }),
+
       // Sync with backend
       syncWithServer: async () => {
         const { listId, syncQueue } = get();
@@ -99,22 +129,37 @@ export const useStore = create(
         const { listId, syncWithServer } = get();
         if (!listId) return;
 
-        set({ isSorting: true });
+        const currentItems = get().items;
+        const itemsToSort = currentItems.filter(item => !item.checked && item.zone === 'Kasse / Unbekannt');
+
+        if (itemsToSort.length === 0) return;
+
+        set({ isSorting: true, sortProgress: 0, sortTotal: itemsToSort.length });
+
         try {
           // Push any pending additions first
           await syncWithServer();
 
-          const { data } = await api.post(`/lists/${listId}/sort`);
-          if (data && data.success) {
-            set((state) => ({
-              items: data.items || state.items,
-              zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : state.zones
-            }));
+          let sortedCount = 0;
+          for (const item of itemsToSort) {
+            try {
+              const { data } = await api.post(`/lists/${listId}/sort-item`, { itemId: item.id });
+              if (data && data.success) {
+                 set((state) => ({
+                   items: data.items || state.items,
+                   zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : state.zones
+                 }));
+              }
+            } catch (err) {
+              console.error(`Sorting failed for item ${item.name}:`, err);
+            }
+            sortedCount++;
+            set({ sortProgress: sortedCount });
           }
         } catch (error) {
-          console.error("Sorting failed:", error);
+          console.error("Sorting process failed:", error);
         } finally {
-          set({ isSorting: false });
+          set({ isSorting: false, sortProgress: 0, sortTotal: 0 });
         }
       },
 

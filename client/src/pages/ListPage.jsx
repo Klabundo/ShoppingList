@@ -117,7 +117,7 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
 }
 
 export default function ListPage() {
-  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortItems } = useStore();
+  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData } = useStore();
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
   const navigate = useNavigate();
@@ -199,10 +199,10 @@ export default function ListPage() {
                         <button
                           onClick={() => sortItems()}
                           disabled={isSorting}
-                          className="text-xs font-medium px-3 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-800/40 transition-colors disabled:opacity-50 flex items-center gap-1"
+                          className="text-xs font-medium px-3 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-800/40 transition-colors disabled:opacity-50 flex items-center gap-1 min-w-[100px] justify-center"
                         >
                           {isSorting && <div className="w-3 h-3 border-2 border-blue-600 dark:border-blue-400 border-t-transparent rounded-full animate-spin"></div>}
-                          {isSorting ? 'Sortiere...' : 'Sortieren'}
+                          {isSorting ? `Sortiere (${sortProgress}/${sortTotal})` : 'Sortieren'}
                         </button>
                       )}
                     </div>
@@ -219,6 +219,26 @@ export default function ListPage() {
               return null;
             })}
           </AnimatePresence>
+
+          {/* Empty State */}
+          {items.length === 0 && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center pt-12 pb-8 text-center px-4">
+              <div className="w-20 h-20 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
+                <Plus size={32} className="text-gray-400 dark:text-gray-500" />
+              </div>
+              <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-2">Keine Artikel</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Deine Einkaufsliste ist leer. Füge oben Artikel hinzu oder generiere Testdaten.</p>
+              <button
+                onClick={() => {
+                   addTestData();
+                   syncWithServer();
+                }}
+                className="px-6 py-2.5 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/40 rounded-full text-sm font-medium transition-colors"
+              >
+                Testdaten einfügen
+              </button>
+            </motion.div>
+          )}
 
           {/* Done Section */}
           <AnimatePresence>

@@ -10,11 +10,11 @@ def run_cuj(page):
     page.wait_for_timeout(1000)
 
     # Put a bad URL into Ollama URL to trigger an error
-    page.fill('input[placeholder="z.B. http://192.168.1.100:11434"]', "http://invalid-url-that-fails.com")
+    page.fill('input[placeholder="http://192.168.x.x:11434"]', "http://invalid-url-that-fails.com")
     page.wait_for_timeout(1000)
 
     # Trigger blur/fetchModels
-    page.click("h2:has-text('Ollama KI-Modell')")
+    page.click("button:has(svg.lucide-refresh-cw)")
     page.wait_for_timeout(2000)
 
     # Ensure the red text is visible
