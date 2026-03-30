@@ -219,8 +219,66 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   }
 }
 
+async function analyzeShoppingTrip(listId, model = 'qwen:30b', ollamaUrl = null) {
+  console.log(`[Analyzer] Starting analysis for list: ${listId} using model: ${model}`);
+
+  const checkedItems = db.prepare(`
+    SELECT name, zone, checked_at
+    FROM items
+    WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
+    ORDER BY checked_at ASC
+  `).all(listId);
+
+  if (checkedItems.length < 2) {
+    return "Nicht genug abgehakte Artikel für eine Analyse vorhanden (mindestens 2 benötigt).";
+  }
+
+  // Calculate time deltas
+  const journeyWithDeltas = checkedItems.map((item, idx) => {
+    let deltaText = "";
+    if (idx > 0) {
+      const prevTime = new Date(checkedItems[idx - 1].checked_at).getTime();
+      const currTime = new Date(item.checked_at).getTime();
+      const diffSecs = Math.floor((currTime - prevTime) / 1000);
+      const diffMins = Math.floor(diffSecs / 60);
+      const remainingSecs = diffSecs % 60;
+      deltaText = ` (Dauer seit letztem: ${diffMins}m ${remainingSecs}s)`;
+    }
+    return `${idx + 1}. ${item.name} in Zone: ${item.zone}${deltaText}`;
+  }).join('\n');
+
+  const prompt = `
+Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende):
+
+${journeyWithDeltas}
+
+Deine Aufgaben:
+1. Erstelle einen kurzen Bericht über den Einkauf.
+2. Identifiziere Laufweg-Ineffizienzen (z.B. lange Pausen zwischen Artikeln oder Sprünge zwischen nicht zusammenhängenden Zonen).
+3. Erstelle eine einfache strukturierten Text oder Markdown (idealerweise ein Mermaid-Flowchart, falls du das kannst), die den Laufweg und die Ineffizienzen visualisiert.
+
+Antworte bitte in einfachem und übersichtlichem Markdown.
+  `.trim();
+
+  try {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    console.log(`[Analyzer] Requesting AI analysis from ${finalUrl}...`);
+    const response = await axios.post(finalUrl, {
+      model: model,
+      prompt: prompt,
+      stream: false
+    });
+
+    return response.data.response.trim();
+  } catch (error) {
+    console.error("[Analyzer] Failed to run analysis:", error.message);
+    return "Fehler bei der KI-Analyse. Bitte überprüfe die Ollama-Verbindung.";
+  }
+}
+
 module.exports = {
   optimizeListZones,
   classifyItem,
-  classifyItemsBulk
+  classifyItemsBulk,
+  analyzeShoppingTrip
 };

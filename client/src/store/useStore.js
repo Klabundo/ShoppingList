@@ -16,6 +16,7 @@ export const useStore = create(
       },
       syncQueue: [], // Stores changes to push when online
       isSorting: false,
+      isAnalyzing: false,
 
       setListId: (id) => set({ listId: id }),
 
@@ -113,6 +114,26 @@ export const useStore = create(
           console.error("Sorting failed:", error);
         } finally {
           set({ isSorting: false });
+        }
+      },
+
+      analyzeTrip: async () => {
+        const { listId, syncWithServer } = get();
+        if (!listId) return;
+
+        set({ isAnalyzing: true });
+        try {
+          await syncWithServer();
+          const { data } = await api.post(`/lists/${listId}/analyze`);
+          if (data && data.success) {
+            set((state) => ({
+              settings: { ...state.settings, lastAnalysis: data.analysis }
+            }));
+          }
+        } catch (error) {
+          console.error("Analysis failed:", error);
+        } finally {
+          set({ isAnalyzing: false });
         }
       }
     }),
