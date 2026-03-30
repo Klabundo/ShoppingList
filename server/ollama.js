@@ -53,7 +53,7 @@ ${zonesList}
 
 Deine Aufgaben:
 1. Erstelle eine optimierte Reihenfolge dieser Kategorien, basierend darauf, wann die meisten Artikel der jeweiligen Kategorie abgehakt wurden.
-2. Identifiziere Artikel, die völlig außerhalb ihrer typischen Zone abgehakt wurden (z. B. "Milch" wurde ganz am Anfang bei "Obst & Gemüse" abgehakt). Weise diesen Artikeln eine passendere Kategorie aus der Liste zu, damit der Nutzer beim nächsten Mal nicht mehr kreuz und quer laufen muss.
+2. Identifiziere Artikel, die völlig außerhalb ihrer typischen Zone abgehakt wurden (z. B. "Milch" wurde ganz am Anfang bei "Obst & Gemüse" abgehakt). Weise diesen Artikeln eine passendere Kategorie aus der Liste zu, damit der Nutzer beim nächsten Mal nicht mehr kreuz und quer laufen muss. SEI HIERBEI SEHR KONSERVATIV! Behalte logische Waren-Gruppen (wie Äpfel und Ananas) nach Möglichkeit immer in derselben Kategorie, auch wenn sie einmal etwas abweichend abgehakt wurden. Schlage einen Wechsel nur vor, wenn ein Artikel offensichtlich und systematisch in der völlig falschen Kategorie eingeordnet ist.
 
 Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown (z.B. keine \`\`\`json Blöcke), keine Erklärungen:
 {
@@ -104,7 +104,55 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
     });
 
     console.log("[Optimizer] Final applied order:", newOrder);
-    console.log("[Optimizer] Applied reassignments:", reassignments);
+
+    // Strike system logic
+    const listData = db.prepare('SELECT settings FROM lists WHERE id = ?').get(listId);
+    let settings = {};
+    if (listData && listData.settings) {
+      try {
+        settings = JSON.parse(listData.settings);
+      } catch (e) {}
+    }
+
+    if (!settings.reassignmentStrikes) {
+      settings.reassignmentStrikes = {};
+    }
+
+    // Use the timestamp of the FIRST checked item to represent this unique shopping "trip"
+    // (This ensures the tripId stays constant for the duration of the current shop)
+    // Extract just the Date part (YYYY-MM-DD) so it groups nearby checks naturally
+    let tripId = 'unknown';
+    if (checkedItems && checkedItems.length > 0 && checkedItems[0].checked_at) {
+      tripId = new Date(checkedItems[0].checked_at).toISOString().split('T')[0];
+    }
+
+    const finalReassignments = [];
+
+    reassignments.forEach((reassignment) => {
+      if (reassignment.itemName && currentZones.includes(reassignment.newZone)) {
+        const itemKey = reassignment.itemName.toLowerCase();
+        const existingStrike = settings.reassignmentStrikes[itemKey];
+
+        // Ensure we have a prior strike from a completely different shopping trip
+        if (existingStrike && existingStrike.tripId !== tripId && existingStrike.suggestedZone === reassignment.newZone) {
+          finalReassignments.push(reassignment);
+          // Optional: clear the strike after successfully migrating
+          delete settings.reassignmentStrikes[itemKey];
+        } else {
+          // Record the first strike
+          settings.reassignmentStrikes[itemKey] = {
+            tripId: tripId,
+            suggestedZone: reassignment.newZone,
+            timestamp: new Date().toISOString()
+          };
+          console.log(`[Optimizer] Strike recorded for: ${reassignment.itemName} -> ${reassignment.newZone} (needs one more trip)`);
+        }
+      }
+    });
+
+    db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(settings), listId);
+
+    console.log("[Optimizer] Final Reassignments to Apply:", finalReassignments);
 
     const stmtUpdateZoneOrder = db.prepare('UPDATE zones_order SET sort_order = ? WHERE list_id = ? AND zone_name = ?');
     const stmtUpdateItemZone = db.prepare('UPDATE items SET zone = ? WHERE list_id = ? AND name = ?');
@@ -116,11 +164,8 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
        });
 
        // 2. Update Item Zones (re-assignment based on learning)
-       reassignments.forEach((reassignment) => {
-          if (reassignment.itemName && currentZones.includes(reassignment.newZone)) {
-            // Update all checked and unchecked instances of this item name in the list
-            stmtUpdateItemZone.run(reassignment.newZone, listId, reassignment.itemName);
-          }
+       finalReassignments.forEach((reassignment) => {
+          stmtUpdateItemZone.run(reassignment.newZone, listId, reassignment.itemName);
        });
     })();
 
@@ -132,11 +177,15 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
 }
 
 // Function to classify a single new item (can be called synchronously when adding)
-async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null) {
+async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+  const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
+
+  const contextStr = contextItems ? `Zur Orientierung, hier sind einige bereits einsortierte Artikel. Sortiere Artikel primär nach logischen, warenkundlichen Kategorien. (z. B. wenn du weißt, wo Ananas liegt, lege Äpfel im Zweifel in dieselbe Kategorie):\n${contextItems}\n\n` : '';
+
   const prompt = `
-Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu:
-${defaultZones.join(', ')}
+${contextStr}Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu:
+${zonesToUse.join(', ')}
 
 Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
   `.trim();
@@ -150,11 +199,11 @@ Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
     });
 
     let answer = response.data.response.trim();
-    if (defaultZones.includes(answer)) {
+    if (zonesToUse.includes(answer)) {
       return answer;
     }
     // Fallback if AI hallucinates
-    const matched = defaultZones.find(z => answer.includes(z));
+    const matched = zonesToUse.find(z => answer.includes(z));
     return matched || 'Kasse / Unbekannt';
   } catch (error) {
     console.log("[Ollama] Fallback for item classification used due to error");
@@ -162,12 +211,16 @@ Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
   }
 }
 
-async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null) {
+async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+  const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
+
+  const contextStr = contextItems ? `Zur Orientierung, hier sind einige bereits einsortierte Artikel. Sortiere die neuen Artikel primär nach logischen, warenkundlichen Kategorien. (z. B. wenn du weißt, wo Ananas liegt, lege Äpfel im Zweifel in dieselbe Kategorie):\n${contextItems}\n\n` : '';
+
   const itemsList = itemNames.map((name, idx) => `${idx + 1}. ${name}`).join('\n');
   const prompt = `
-Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein:
-Verfügbare Kategorien: ${defaultZones.join(', ')}
+${contextStr}Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein:
+Verfügbare Kategorien: ${zonesToUse.join(', ')}
 
 Artikel:
 ${itemsList}
@@ -216,8 +269,8 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
     // Clean up valid zones
     return classifications.map(c => {
       let zone = String(c.zone || 'Kasse / Unbekannt');
-      if (!defaultZones.includes(zone)) {
-         const matched = defaultZones.find(z => zone.includes(z));
+      if (!zonesToUse.includes(zone)) {
+         const matched = zonesToUse.find(z => zone.includes(z));
          zone = matched || 'Kasse / Unbekannt';
       }
       return { itemName: String(c.itemName || ''), zone };

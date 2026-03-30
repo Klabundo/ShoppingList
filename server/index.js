@@ -172,7 +172,18 @@ app.post('/api/lists/:id/sort-item', async (req, res) => {
        return res.json({ success: true, message: 'Item already sorted or not found', items, zones });
     }
 
-    const classification = await classifyItem(item.name, model, url);
+    // Get current available zones
+    const availableZones = db.prepare('SELECT zone_name FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id).map(z => z.zone_name);
+
+    // Get a sample of currently categorized items to provide logical context
+    const contextItemsData = db.prepare(`
+       SELECT name, zone FROM items
+       WHERE list_id = ? AND zone != 'Kasse / Unbekannt'
+       ORDER BY updated_at DESC LIMIT 30
+    `).all(id);
+    const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
+
+    const classification = await classifyItem(item.name, model, url, availableZones, contextItems);
 
     if (classification) {
        const stmtUpdate = db.prepare('UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND id = ?');
@@ -207,8 +218,19 @@ app.post('/api/lists/:id/sort', async (req, res) => {
       return res.json({ success: true, message: 'Nothing to sort', items, zones });
     }
 
+    // Get current available zones
+    const availableZones = db.prepare('SELECT zone_name FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id).map(z => z.zone_name);
+
+    // Get a sample of currently categorized items to provide logical context
+    const contextItemsData = db.prepare(`
+       SELECT name, zone FROM items
+       WHERE list_id = ? AND zone != 'Kasse / Unbekannt'
+       ORDER BY updated_at DESC LIMIT 30
+    `).all(id);
+    const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
+
     const itemNames = itemsToSort.map(item => item.name);
-    const classifications = await classifyItemsBulk(itemNames, model, url);
+    const classifications = await classifyItemsBulk(itemNames, model, url, availableZones, contextItems);
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
