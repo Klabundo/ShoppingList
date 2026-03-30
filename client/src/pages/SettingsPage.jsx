@@ -151,11 +151,21 @@ export default function SettingsPage() {
             onChange={(e) => setSelectedModel(e.target.value)}
           >
             {models.length > 0 ? (
-              models.map(m => (
-                <option key={m.name} value={m.name}>{m.name}</option>
-              ))
+              <>
+                {!models.find(m => m.name === selectedModel) && (
+                  <option value={selectedModel}>{selectedModel}</option>
+                )}
+                {models.map(m => (
+                  <option key={m.name} value={m.name}>{m.name}</option>
+                ))}
+              </>
             ) : (
-              <option value="qwen:30b">qwen:30b (Standard)</option>
+              <>
+                {selectedModel !== "qwen:30b" && (
+                  <option value={selectedModel}>{selectedModel}</option>
+                )}
+                <option value="qwen:30b">qwen:30b (Standard)</option>
+              </>
             )}
           </select>
         </motion.div>
