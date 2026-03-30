@@ -1,0 +1,32 @@
+<<<<<<< SEARCH
+  const [copied, setCopied] = useState(false);
+
+  const fetchModels = async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get('/models' + (selectedUrl ? `?url=${encodeURIComponent(selectedUrl)}` : ''));
+      setModels(data.models || []);
+    } catch (error) {
+      console.error("Failed to fetch models", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+=======
+  const [copied, setCopied] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const fetchModels = async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const { data } = await api.get('/models' + (selectedUrl ? `?url=${encodeURIComponent(selectedUrl)}` : ''));
+      setModels(data.models || []);
+    } catch (error) {
+      console.error("Failed to fetch models", error);
+      setErrorMsg(error.response?.data?.error || "Verbindung zum Modell-Server fehlgeschlagen.");
+    } finally {
+      setLoading(false);
+    }
+  };
+>>>>>>> REPLACE
