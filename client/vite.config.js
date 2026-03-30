@@ -3,6 +3,15 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  server: {
+    host: '0.0.0.0', // Erlaubt den Zugriff über das lokale Netzwerk
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8762',
+        changeOrigin: true,
+      }
+    }
+  },
   plugins: [
     react(),
     VitePWA({

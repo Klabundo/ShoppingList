@@ -156,6 +156,8 @@ app.post('/api/lists/:id/sort', async (req, res) => {
   try {
     const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
     const settings = list ? JSON.parse(list.settings || '{}') : {};
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
 
     // Get all unchecked items in the unknown zone
     const itemsToSort = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND checked = 0 AND zone = ?').all(id, 'Kasse / Unbekannt');
@@ -166,8 +168,7 @@ app.post('/api/lists/:id/sort', async (req, res) => {
       return res.json({ success: true, message: 'Nothing to sort', items, zones });
     }
 
-    const itemNames = itemsToSort.map(item => item.name);
-    const classifications = await classifyItemsBulk(itemNames, settings);
+    const classifications = await classifyItemsBulk(itemNames, model, url);
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
@@ -240,9 +241,11 @@ app.post('/api/lists/:id/analyze', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
 
     const { analyzeShoppingTrip } = require('./ollama');
-    const analysis = await analyzeShoppingTrip(id, settings);
+    const analysis = await analyzeShoppingTrip(id, model, url);
 
     if (analysis) {
       settings.lastAnalysis = analysis;
@@ -277,8 +280,8 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server running on port ${PORT} (0.0.0.0)`);
 });
 
 module.exports = app;
