@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const db = require('./db/init');
-const { classifyItem } = require('./ollama');
+const { classifyItem, classifyItemsBulk } = require('./ollama');
 const axios = require('axios');
 const foodAPI = require('./foodApi');
 
@@ -108,29 +108,6 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       })();
     }
 
-    for (const change of changes) {
-        if (change.type === 'ADD' && change.payload.zone === 'Kasse / Unbekannt') {
-            try {
-                const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
-                const settings = list ? JSON.parse(list.settings || '{}') : {};
-                const model = settings.ollamaModel || 'qwen:30b';
-                const url = settings.ollamaUrl || null;
-
-                let zone = 'Kasse / Unbekannt';
-                const productData = await foodAPI.lookupProduct(change.payload.name);
-                if (productData && productData.zone) {
-                   zone = productData.zone;
-                   change.payload.raw_api_data = productData.raw;
-                } else {
-                   zone = await classifyItem(change.payload.name, model, url);
-                }
-                change.payload.zone = zone;
-            } catch (err) {
-                console.error("[AI Classification] Failed, using fallback.", err);
-            }
-        }
-    }
-
     db.transaction(() => {
       changes.forEach(change => {
         const { type, payload } = change;
@@ -169,6 +146,48 @@ app.post('/api/lists/:id/sync', async (req, res) => {
     res.json({ success: true, items, zones });
   } catch (error) {
     console.error("Sync error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/lists/:id/sort', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    const settings = list ? JSON.parse(list.settings || '{}') : {};
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
+
+    // Get all unchecked items in the unknown zone
+    const itemsToSort = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND checked = 0 AND zone = ?').all(id, 'Kasse / Unbekannt');
+
+    if (itemsToSort.length === 0) {
+      const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+      const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+      return res.json({ success: true, message: 'Nothing to sort', items, zones });
+    }
+
+    const itemNames = itemsToSort.map(item => item.name);
+    const classifications = await classifyItemsBulk(itemNames, model, url);
+
+    if (classifications && classifications.length > 0) {
+       db.transaction(() => {
+         const stmtUpdate = db.prepare('UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND name = ? AND checked = 0 AND zone = ?');
+         classifications.forEach(c => {
+           if (c.itemName && c.zone) {
+             stmtUpdate.run(c.zone, id, c.itemName, 'Kasse / Unbekannt');
+           }
+         });
+       })();
+    }
+
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    res.json({ success: true, items, zones });
+
+  } catch (error) {
+    console.error("Sort error:", error);
     res.status(500).json({ error: error.message });
   }
 });
