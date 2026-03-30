@@ -1,6 +1,30 @@
 const axios = require('axios');
 const db = require('./db/init');
 
+function filterLastNTrips(items, n = 2, gapHours = 4) {
+  if (items.length === 0) return [];
+  let trips = [];
+  let currentTrip = [items[0]];
+
+  for (let i = 1; i < items.length; i++) {
+    const prevTime = new Date(items[i-1].checked_at).getTime();
+    const currTime = new Date(items[i].checked_at).getTime();
+    const diffHours = (currTime - prevTime) / (1000 * 60 * 60);
+
+    if (diffHours > gapHours) {
+      trips.push(currentTrip);
+      currentTrip = [items[i]];
+    } else {
+      currentTrip.push(items[i]);
+    }
+  }
+  trips.push(currentTrip);
+
+  // Only take the last n trips
+  const recentTrips = trips.slice(-n);
+  return recentTrips.flat();
+}
+
 function getOllamaUrl(customUrl) {
   if (customUrl) {
     let baseUrl = customUrl.replace(/\/+$/, '');
@@ -22,15 +46,17 @@ async function optimizeListZones(listId, model = 'qwen:30b', ollamaUrl = null) {
   console.log(`[Optimizer] Starting optimization for list: ${listId} using model: ${model}`);
 
   // 1. Get all checked items ordered by time
-  const checkedItems = db.prepare(`
+  const rawCheckedItems = db.prepare(`
     SELECT name, zone, checked_at
     FROM items
     WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
     ORDER BY checked_at ASC
   `).all(listId);
 
+  const checkedItems = filterLastNTrips(rawCheckedItems, 2, 4);
+
   if (checkedItems.length < 5) {
-     console.log(`[Optimizer] Not enough checked items (${checkedItems.length}) to optimize.`);
+     console.log(`[Optimizer] Not enough checked items in the last 2 trips (${checkedItems.length}) to optimize.`);
      return;
   }
 
@@ -119,11 +145,10 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
     }
 
     // Use the timestamp of the FIRST checked item to represent this unique shopping "trip"
-    // (This ensures the tripId stays constant for the duration of the current shop)
     // Extract just the Date part (YYYY-MM-DD) so it groups nearby checks naturally
     let tripId = 'unknown';
-    if (checkedItems && checkedItems.length > 0 && checkedItems[0].checked_at) {
-      tripId = new Date(checkedItems[0].checked_at).toISOString().split('T')[0];
+    if (checkedItems && checkedItems.length > 0 && checkedItems[checkedItems.length - 1].checked_at) {
+      tripId = new Date(checkedItems[checkedItems.length - 1].checked_at).toISOString().split('T')[0];
     }
 
     const finalReassignments = [];
@@ -285,15 +310,17 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
 async function analyzeShoppingTrip(listId, model = 'qwen:30b', ollamaUrl = null) {
   console.log(`[Analyzer] Starting analysis for list: ${listId} using model: ${model}`);
 
-  const checkedItems = db.prepare(`
+  const rawCheckedItems = db.prepare(`
     SELECT name, zone, checked_at
     FROM items
     WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
     ORDER BY checked_at ASC
   `).all(listId);
 
+  const checkedItems = filterLastNTrips(rawCheckedItems, 2, 4);
+
   if (checkedItems.length < 2) {
-    return "Nicht genug abgehakte Artikel für eine Analyse vorhanden (mindestens 2 benötigt).";
+    return "Nicht genug abgehakte Artikel in den letzten 2 Einkäufen für eine Analyse vorhanden (mindestens 2 benötigt).";
   }
 
   // Calculate time deltas

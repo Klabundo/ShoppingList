@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2 } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2 } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList } = useStore();
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -82,8 +82,31 @@ export default function SettingsPage() {
       </header>
 
       <div className="p-6 space-y-8 mt-4">
+        {/* Reset Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-red-100 dark:border-red-900/30">
+          <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+            <Trash2 size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Liste leeren</h2>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+            Löscht alle Artikel von deiner Liste, behält aber deine Zonen-Einstellungen und gelernten Daten.
+          </p>
+          <button
+            onClick={async () => {
+              if (window.confirm('Möchtest du wirklich alle Artikel von der Liste löschen?')) {
+                await resetList();
+                navigate('/');
+              }
+            }}
+            className="w-full bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+          >
+            <Trash2 size={20} />
+            Alle Artikel löschen
+          </button>
+        </motion.div>
+
         {/* Share Section */}
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3 mb-4 text-blue-600 dark:text-blue-400">
             <Share size={24} />
             <h2 className="text-lg font-semibold dark:text-gray-200">Mit Familie teilen</h2>
@@ -101,7 +124,7 @@ export default function SettingsPage() {
         </motion.div>
 
         {/* Analysis Section */}
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3 mb-4 text-emerald-600 dark:text-emerald-400">
             <Activity size={24} />
             <h2 className="text-lg font-semibold dark:text-gray-200">Einkaufs-Analyse</h2>
@@ -149,7 +172,7 @@ export default function SettingsPage() {
         </motion.div>
 
         {/* AI Model Section */}
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3 mb-6 text-purple-600 dark:text-purple-400">
             <Cpu size={24} />
             <h2 className="text-lg font-semibold dark:text-gray-200">KI Modell Selector</h2>
@@ -227,7 +250,7 @@ export default function SettingsPage() {
         <motion.button
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.4 }}
           onClick={handleSave}
           className="w-full bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 mt-8 shadow-lg shadow-blue-500/30 transform hover:scale-[1.02] active:scale-[0.98] transition-all"
         >

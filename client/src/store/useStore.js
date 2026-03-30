@@ -71,6 +71,24 @@ export const useStore = create(
         syncQueue: [...state.syncQueue, { type: 'DELETE', payload: { id } }]
       })),
 
+      resetList: async () => {
+        const { listId } = get();
+        if (!listId) return;
+
+        try {
+          // Send request to server to delete all items for this list
+          await api.delete(`/lists/${listId}/items`);
+
+          // Clear local state
+          set({
+            items: [],
+            syncQueue: [],
+          });
+        } catch (error) {
+          console.error("Failed to reset list:", error);
+        }
+      },
+
       addTestData: () => set((state) => {
         const testItems = [
           { name: 'Äpfel', quantity: '1kg' },
