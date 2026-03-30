@@ -6,7 +6,7 @@ import api from '../api';
 import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing } = useStore();
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -110,18 +110,33 @@ export default function SettingsPage() {
             Analysiere deinen letzten Einkauf, um Laufweg-Ineffizienzen zu erkennen und deinen Weg durch den Supermarkt zu optimieren.
           </p>
 
-          <button
-            onClick={analyzeTrip}
-            disabled={isAnalyzing}
-            className="w-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors mb-4 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isAnalyzing ? (
-              <RefreshCw size={20} className="animate-spin" />
-            ) : (
-              <Activity size={20} />
-            )}
-            {isAnalyzing ? 'Analysiere...' : 'Einkauf analysieren'}
-          </button>
+          <div className="flex flex-col gap-3 mb-4">
+            <button
+              onClick={analyzeTrip}
+              disabled={isAnalyzing || isOptimizing}
+              className="w-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isAnalyzing ? (
+                <RefreshCw size={20} className="animate-spin" />
+              ) : (
+                <Activity size={20} />
+              )}
+              {isAnalyzing ? 'Analysiere...' : 'Einkauf logisch analysieren'}
+            </button>
+            
+            <button
+              onClick={optimizeTrip}
+              disabled={isAnalyzing || isOptimizing}
+              className="w-full bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isOptimizing ? (
+                <RefreshCw size={20} className="animate-spin" />
+              ) : (
+                <Save size={20} />
+              )}
+              {isOptimizing ? 'Optimiere...' : 'Laufweg verbessern (Neuen Plan anlegen)'}
+            </button>
+          </div>
 
           {settings.lastAnalysis && (
             <div className="mt-4 p-4 bg-gray-50 dark:bg-black/30 rounded-2xl border border-gray-100 dark:border-gray-800">

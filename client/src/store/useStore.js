@@ -17,6 +17,7 @@ export const useStore = create(
       syncQueue: [], // Stores changes to push when online
       isSorting: false,
       isAnalyzing: false,
+      isOptimizing: false,
 
       setListId: (id) => set({ listId: id }),
 
@@ -134,6 +135,31 @@ export const useStore = create(
           console.error("Analysis failed:", error);
         } finally {
           set({ isAnalyzing: false });
+        }
+      },
+      
+      optimizeTrip: async () => {
+        const { listId, syncWithServer } = get();
+        if (!listId) return;
+
+        set({ isOptimizing: true });
+        try {
+          await syncWithServer();
+          const { data } = await api.post(`/lists/${listId}/optimize`);
+          if (data && data.success) {
+            set({
+              items: data.items || get().items,
+              zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
+            });
+            // Update settings log to inform user
+            set((state) => ({
+              settings: { ...state.settings, lastAnalysis: "Laufweg wurde erfolgreich optimiert! Neue Zonenreihenfolge gespeichert." }
+            }));
+          }
+        } catch (error) {
+          console.error("Optimization failed:", error);
+        } finally {
+          set({ isOptimizing: false });
         }
       }
     }),

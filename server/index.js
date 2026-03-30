@@ -260,6 +260,30 @@ app.post('/api/lists/:id/analyze', async (req, res) => {
   }
 });
 
+app.post('/api/lists/:id/optimize', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+
+    const settings = JSON.parse(list.settings || '{}');
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
+
+    const { optimizeListZones } = require('./ollama');
+    await optimizeListZones(id, model, url);
+    
+    // Return updated zones
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    // Return updated items (in case of reassignments)
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    res.json({ success: true, zones, items });
+  } catch (error) {
+    console.error("Optimize error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // =======================
 // STATIC FILES
 // =======================

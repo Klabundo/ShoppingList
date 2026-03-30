@@ -192,25 +192,35 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
     if (output.startsWith("\`\`\`json")) {
        output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
     }
-
-    let result;
-    try {
-      result = JSON.parse(output);
-    } catch (e) {
-      console.error("[Bulk Classification] Failed to parse AI JSON response:", e.message);
-      return [];
+    if (output.startsWith("\`\`\`")) {
+       output = output.replace(/^\`\`\`/, "").replace(/\`\`\`$/, "").trim();
     }
 
-    const classifications = result.classifications || [];
+    let classifications = [];
+    try {
+      let result = JSON.parse(output);
+      classifications = result.classifications || [];
+    } catch (e) {
+      console.error("[Bulk Classification] Failed to parse AI JSON response natively:", e.message);
+      // Fallback: try to extract JSON array using Regex if it wrapped it weirdly
+      const match = output.match(/\[\s*\{.*\}\s*\]/s);
+      if (match) {
+         try {
+           classifications = JSON.parse(match[0]);
+         } catch (err) {}
+      }
+    }
+
+    if (!Array.isArray(classifications)) classifications = [];
 
     // Clean up valid zones
     return classifications.map(c => {
-      let zone = c.zone;
+      let zone = String(c.zone || 'Kasse / Unbekannt');
       if (!defaultZones.includes(zone)) {
          const matched = defaultZones.find(z => zone.includes(z));
          zone = matched || 'Kasse / Unbekannt';
       }
-      return { itemName: c.itemName, zone };
+      return { itemName: String(c.itemName || ''), zone };
     });
 
   } catch (error) {
