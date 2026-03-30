@@ -12,6 +12,8 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel || 'qwen:30b');
   const [selectedUrl, setSelectedUrl] = useState(settings.ollamaUrl || '');
+  const [norishUrl, setNorishUrl] = useState(settings.norishUrl || '');
+  const [norishApiKey, setNorishApiKey] = useState(settings.norishApiKey || '');
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -48,7 +50,12 @@ export default function SettingsPage() {
   }, []);
 
   const handleSave = async () => {
-    const updatedSettings = { ollamaModel: selectedModel, ollamaUrl: selectedUrl };
+    const updatedSettings = {
+      ollamaModel: selectedModel,
+      ollamaUrl: selectedUrl,
+      norishUrl: norishUrl,
+      norishApiKey: norishApiKey
+    };
     setSettings(updatedSettings);
     try {
       if (listId) {
@@ -169,6 +176,44 @@ export default function SettingsPage() {
               </pre>
             </div>
           )}
+        </motion.div>
+
+        {/* Norish Integration Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.25 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 mb-4 text-orange-600 dark:text-orange-400">
+            <Globe size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Norish Integration</h2>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
+            Verbinde deinen selbstgehosteten Norish Rezept-Manager, um Einkaufslisten zu importieren.
+          </p>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
+                Norish URL
+              </label>
+              <input
+                type="text"
+                value={norishUrl}
+                onChange={(e) => setNorishUrl(e.target.value)}
+                placeholder="https://norish.dein-server.de"
+                className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-colors text-sm font-mono shadow-inner"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
+                API Token
+              </label>
+              <input
+                type="password"
+                value={norishApiKey}
+                onChange={(e) => setNorishApiKey(e.target.value)}
+                placeholder="Norish API Key"
+                className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-colors text-sm font-mono shadow-inner"
+              />
+            </div>
+          </div>
         </motion.div>
 
         {/* AI Model Section */}

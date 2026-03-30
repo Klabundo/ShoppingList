@@ -20,6 +20,7 @@ export const useStore = create(
       sortTotal: 0,
       isAnalyzing: false,
       isOptimizing: false,
+      isImportingNorish: false,
 
       setListId: (id) => set({ listId: id }),
 
@@ -223,6 +224,34 @@ export const useStore = create(
           console.error("Optimization failed:", error);
         } finally {
           set({ isOptimizing: false });
+        }
+      },
+
+      importFromNorish: async () => {
+        const { listId, settings, syncWithServer, sortItems } = get();
+        if (!listId || !settings.norishUrl || !settings.norishApiKey) return;
+
+        set({ isImportingNorish: true });
+        try {
+          await syncWithServer();
+          const { data } = await api.post(`/lists/${listId}/norish-import`, {
+            url: settings.norishUrl,
+            token: settings.norishApiKey
+          });
+          if (data && data.success) {
+             set({
+               items: data.items || get().items,
+               zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
+             });
+             if (data.addedCount > 0) {
+                 sortItems();
+             }
+          }
+        } catch (error) {
+          console.error("Norish import failed:", error);
+          alert("Fehler beim Importieren aus Norish. Bitte URL und API Key überprüfen.");
+        } finally {
+          set({ isImportingNorish: false });
         }
       }
     }),
