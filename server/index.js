@@ -58,7 +58,7 @@ app.get('/api/lists/:id/items', (req, res) => {
       })();
     }
 
-    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ items, zones });
   } catch (error) {
@@ -141,7 +141,7 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       });
     })();
 
-    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ success: true, items, zones });
   } catch (error) {
@@ -163,11 +163,12 @@ app.post('/api/lists/:id/sort', async (req, res) => {
     const itemsToSort = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND checked = 0 AND zone = ?').all(id, 'Kasse / Unbekannt');
 
     if (itemsToSort.length === 0) {
-      const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+      const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
       const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
       return res.json({ success: true, message: 'Nothing to sort', items, zones });
     }
 
+    const itemNames = itemsToSort.map(item => item.name);
     const classifications = await classifyItemsBulk(itemNames, model, url);
 
     if (classifications && classifications.length > 0) {
@@ -181,7 +182,7 @@ app.post('/api/lists/:id/sort', async (req, res) => {
        })();
     }
 
-    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ success: true, items, zones });
 
@@ -276,7 +277,7 @@ app.post('/api/lists/:id/optimize', async (req, res) => {
     // Return updated zones
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     // Return updated items (in case of reassignments)
-    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     res.json({ success: true, zones, items });
   } catch (error) {
     console.error("Optimize error:", error);
