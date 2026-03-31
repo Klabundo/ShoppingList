@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2 } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, fetchTrips, deleteTrip } = useStore();
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel || 'qwen:30b');
   const [selectedUrl, setSelectedUrl] = useState(settings.ollamaUrl || '');
+  const [tripsData, setTripsData] = useState({ trips: [], knowledge: [] });
   const [norishUrl, setNorishUrl] = useState(settings.norishUrl || '');
   const [norishApiKey, setNorishApiKey] = useState(settings.norishApiKey || '');
   const [copied, setCopied] = useState(false);
@@ -46,8 +47,21 @@ export default function SettingsPage() {
 
   useEffect(() => {
     fetchModels();
+    loadTrips();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loadTrips = async () => {
+    const data = await fetchTrips();
+    if (data) setTripsData(data);
+  };
+
+  const handleDeleteTrip = async (tripId, itemIds) => {
+    if (window.confirm('Möchtest du diesen Einkaufsgang wirklich löschen? Er wird dann nicht mehr für Analysen verwendet.')) {
+      await deleteTrip(tripId, itemIds);
+      loadTrips();
+    }
+  };
 
   const handleSave = async () => {
     const updatedSettings = {
@@ -142,7 +156,10 @@ export default function SettingsPage() {
 
           <div className="flex flex-col gap-3 mb-4">
             <button
-              onClick={analyzeTrip}
+              onClick={async () => {
+                await analyzeTrip();
+                loadTrips(); // Refresh knowledge after analysis
+              }}
               disabled={isAnalyzing || isOptimizing}
               className="w-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -174,6 +191,52 @@ export default function SettingsPage() {
               <pre className="text-xs whitespace-pre-wrap font-mono text-gray-600 dark:text-gray-400 overflow-x-auto">
                 {settings.lastAnalysis}
               </pre>
+            </div>
+          )}
+        </motion.div>
+
+        {/* Trips History & Knowledge Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.22 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 mb-4 text-indigo-600 dark:text-indigo-400">
+            <Database size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Wissensdatenbank & Einkäufe</h2>
+          </div>
+
+          {tripsData.knowledge && (
+            <div className="mb-6 p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-2xl border border-indigo-100 dark:border-indigo-900/30">
+              <h3 className="text-sm font-semibold mb-3 text-indigo-800 dark:text-indigo-300">Gelerntes Wissen über diesen Supermarkt (Context File):</h3>
+              <pre className="text-xs font-mono text-indigo-700 dark:text-indigo-400/80 whitespace-pre-wrap overflow-x-auto">
+                {tripsData.knowledge}
+              </pre>
+            </div>
+          )}
+
+          <h3 className="text-sm font-semibold mb-3 text-gray-700 dark:text-gray-300">Vergangene Einkaufsgänge (Trips &gt; 5 Artikel):</h3>
+
+          {tripsData.trips.length === 0 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">Keine analysierbaren Einkäufe gefunden.</p>
+          ) : (
+            <div className="space-y-3">
+              {tripsData.trips.map((trip) => (
+                <div key={trip.tripId} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-black/30 rounded-2xl border border-gray-100 dark:border-gray-800">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <Calendar size={14} className="text-gray-400" />
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                        {new Date(trip.date).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">{trip.itemCount} Artikel</span>
+                  </div>
+                  <button
+                    onClick={() => handleDeleteTrip(trip.tripId, trip.itemIds)}
+                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
+                    title="Diesen Einkauf löschen (z.B. falscher Supermarkt)"
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </motion.div>

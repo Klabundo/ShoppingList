@@ -47,6 +47,18 @@ const initDB = () => {
     )
   `);
 
+  // Table: ai_knowledge (stores context/insights for RAG)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_knowledge (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id TEXT NOT NULL,
+      trip_id TEXT NOT NULL,
+      knowledge_text TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE
+    )
+  `);
+
   console.log("Database initialized successfully.");
 };
 

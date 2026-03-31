@@ -1,0 +1,47 @@
+
+> server@1.0.0 start
+> node index.js
+
+[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+PRAGMA journal_mode = WAL
+CREATE TABLE IF NOT EXISTS lists (
+      id TEXT PRIMARY KEY,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      settings TEXT DEFAULT '{}'
+    )
+
+CREATE TABLE IF NOT EXISTS items (
+      id TEXT PRIMARY KEY,
+      list_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      quantity TEXT,
+      checked BOOLEAN DEFAULT 0,
+      checked_at DATETIME,
+      zone TEXT,
+      raw_api_data TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE
+    )
+
+CREATE TABLE IF NOT EXISTS zones_order (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id TEXT NOT NULL,
+      zone_name TEXT NOT NULL,
+      sort_order INTEGER NOT NULL,
+      UNIQUE(list_id, zone_name),
+      FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE
+    )
+
+CREATE TABLE IF NOT EXISTS ai_knowledge (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id TEXT NOT NULL,
+      trip_id TEXT NOT NULL,
+      knowledge_text TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE
+    )
+
+Database initialized successfully.
+Running in development mode: API only
+Server running on port 8762 (0.0.0.0)
