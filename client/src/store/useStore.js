@@ -253,6 +253,30 @@ export const useStore = create(
         } finally {
           set({ isImportingNorish: false });
         }
+      },
+
+      fetchTrips: async () => {
+        const { listId } = get();
+        if (!listId) return { trips: [], knowledge: [] };
+        try {
+          const { data } = await api.get(`/lists/${listId}/trips`);
+          return data;
+        } catch (error) {
+          console.error("Failed to fetch trips:", error);
+          return { trips: [], knowledge: [] };
+        }
+      },
+
+      deleteTrip: async (tripId, itemIds) => {
+        const { listId } = get();
+        if (!listId) return;
+        try {
+          await api.delete(`/lists/${listId}/trips`, {
+             data: { tripId, itemIds }
+          });
+        } catch (error) {
+          console.error("Failed to delete trip:", error);
+        }
       }
     }),
     {

@@ -12,17 +12,43 @@ function filterLastNTrips(items, n = 2, gapHours = 4) {
     const diffHours = (currTime - prevTime) / (1000 * 60 * 60);
 
     if (diffHours > gapHours) {
-      trips.push(currentTrip);
+      // Only keep trips with more than 5 items
+      if (currentTrip.length > 5) {
+        trips.push(currentTrip);
+      }
       currentTrip = [items[i]];
     } else {
       currentTrip.push(items[i]);
     }
   }
-  trips.push(currentTrip);
+  if (currentTrip.length > 5) {
+    trips.push(currentTrip);
+  }
 
   // Only take the last n trips
   const recentTrips = trips.slice(-n);
   return recentTrips.flat();
+}
+
+function groupItemsByTime(items, maxSeconds = 5) {
+  if (items.length === 0) return [];
+  let grouped = [];
+  let currentGroup = [items[0]];
+
+  for (let i = 1; i < items.length; i++) {
+    const prevTime = new Date(currentGroup[0].checked_at).getTime();
+    const currTime = new Date(items[i].checked_at).getTime();
+    const diffSecs = (currTime - prevTime) / 1000;
+
+    if (diffSecs <= maxSeconds) {
+      currentGroup.push(items[i]);
+    } else {
+      grouped.push(currentGroup);
+      currentGroup = [items[i]];
+    }
+  }
+  grouped.push(currentGroup);
+  return grouped;
 }
 
 function getOllamaUrl(customUrl) {
@@ -66,20 +92,28 @@ async function optimizeListZones(listId, model = 'qwen:30b', ollamaUrl = null) {
   `).all(listId).map(z => z.zone_name);
 
   // 3. Prepare prompt
-  const journey = checkedItems.map((item, idx) => `${idx + 1}. ${item.name} (${item.zone})`).join('\n');
+  const groupedItems = groupItemsByTime(checkedItems, 5);
+  const journey = groupedItems.map((group, idx) => {
+    const itemNames = group.map(i => `${i.name} (${i.zone})`).join(', ');
+    return `${idx + 1}. Gleichzeitig abgehakt: ${itemNames}`;
+  }).join('\n');
   const zonesList = currentZones.join(', ');
 
-  const prompt = `
-Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende):
+  const knowledgeRecord = db.prepare(`SELECT knowledge_text FROM ai_knowledge WHERE list_id = ? AND trip_id = 'global'`).get(listId);
+  const currentKnowledge = knowledgeRecord ? knowledgeRecord.knowledge_text : "Noch keine Erkenntnisse gespeichert.";
+  const contextSection = knowledgeRecord ? `\nHistorisches Wissen über das Layout:\n\`\`\`text\n${currentKnowledge}\n\`\`\`\nBitte beziehe diese Informationen in deine Optimierung ein.` : "";
 
-${journey}
+  const prompt = `
+Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende). Artikel, die innerhalb von 5 Sekunden abgehakt wurden, werden als "Gleichzeitig abgehakt" gruppiert.
+
+${journey}${contextSection}
 
 Die aktuell verfügbaren Kategorien/Zonen sind:
 ${zonesList}
 
 Deine Aufgaben:
 1. Erstelle eine optimierte Reihenfolge dieser Kategorien, basierend darauf, wann die meisten Artikel der jeweiligen Kategorie abgehakt wurden.
-2. Identifiziere Artikel, die völlig außerhalb ihrer typischen Zone abgehakt wurden (z. B. "Milch" wurde ganz am Anfang bei "Obst & Gemüse" abgehakt). Weise diesen Artikeln eine passendere Kategorie aus der Liste zu, damit der Nutzer beim nächsten Mal nicht mehr kreuz und quer laufen muss. SEI HIERBEI SEHR KONSERVATIV! Behalte logische Waren-Gruppen (wie Äpfel und Ananas) nach Möglichkeit immer in derselben Kategorie, auch wenn sie einmal etwas abweichend abgehakt wurden. Schlage einen Wechsel nur vor, wenn ein Artikel offensichtlich und systematisch in der völlig falschen Kategorie eingeordnet ist.
+2. Identifiziere Artikel, die völlig außerhalb ihrer typischen Zone abgehakt wurden (z. B. "Milch" wurde ganz am Anfang bei "Obst & Gemüse" abgehakt). Weise diesen Artikeln eine passendere Kategorie aus der Liste zu, damit der Nutzer beim nächsten Mal nicht mehr kreuz und quer laufen muss. SEI HIERBEI SEHR KONSERVATIV! Behalte logische Waren-Gruppen (wie Äpfel und Ananas) nach Möglichkeit immer in derselben Kategorie, auch wenn sie einmal etwas abweichend abgehakt wurden. Schlage einen Wechsel nur vor, wenn ein Artikel offensichtlich und systematisch in der völlig falschen Kategorie eingeordnet ist. Berücksichtige, dass manchmal Artikel auch vergessen und später geholt wurden.
 
 Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown (z.B. keine \`\`\`json Blöcke), keine Erklärungen:
 {
@@ -158,19 +192,29 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
         const itemKey = reassignment.itemName.toLowerCase();
         const existingStrike = settings.reassignmentStrikes[itemKey];
 
-        // Ensure we have a prior strike from a completely different shopping trip
-        if (existingStrike && existingStrike.tripId !== tripId && existingStrike.suggestedZone === reassignment.newZone) {
-          finalReassignments.push(reassignment);
-          // Optional: clear the strike after successfully migrating
-          delete settings.reassignmentStrikes[itemKey];
+        if (existingStrike && existingStrike.suggestedZone === reassignment.newZone) {
+          if (existingStrike.tripId !== tripId) {
+            existingStrike.strikeCount = (existingStrike.strikeCount || 1) + 1;
+            existingStrike.tripId = tripId; // Update to latest trip
+
+            // Require 2 previous strikes (meaning this is the 3rd time, or 2nd time depending on preference - user asked for 2, so let's trigger on 2nd time: meaning existingStrike + this new one = 2. So if count is 2, we change)
+            if (existingStrike.strikeCount >= 2) {
+              finalReassignments.push(reassignment);
+              delete settings.reassignmentStrikes[itemKey];
+              console.log(`[Optimizer] Strike threshold reached for: ${reassignment.itemName} -> ${reassignment.newZone} (migrating)`);
+            } else {
+              console.log(`[Optimizer] Strike count increased for: ${reassignment.itemName} -> ${reassignment.newZone} (now ${existingStrike.strikeCount})`);
+            }
+          }
         } else {
           // Record the first strike
           settings.reassignmentStrikes[itemKey] = {
             tripId: tripId,
             suggestedZone: reassignment.newZone,
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            strikeCount: 1
           };
-          console.log(`[Optimizer] Strike recorded for: ${reassignment.itemName} -> ${reassignment.newZone} (needs one more trip)`);
+          console.log(`[Optimizer] Strike recorded for: ${reassignment.itemName} -> ${reassignment.newZone} (needs 1 more trip)`);
         }
       }
     });
@@ -324,30 +368,57 @@ async function analyzeShoppingTrip(listId, model = 'qwen:30b', ollamaUrl = null)
   }
 
   // Calculate time deltas
-  const journeyWithDeltas = checkedItems.map((item, idx) => {
+  const groupedItems = groupItemsByTime(checkedItems, 5);
+
+  const journeyWithDeltas = groupedItems.map((group, idx) => {
     let deltaText = "";
     if (idx > 0) {
-      const prevTime = new Date(checkedItems[idx - 1].checked_at).getTime();
-      const currTime = new Date(item.checked_at).getTime();
+      const prevTime = new Date(groupedItems[idx - 1][0].checked_at).getTime();
+      const currTime = new Date(group[0].checked_at).getTime();
       const diffSecs = Math.floor((currTime - prevTime) / 1000);
       const diffMins = Math.floor(diffSecs / 60);
       const remainingSecs = diffSecs % 60;
-      deltaText = ` (Dauer seit letztem: ${diffMins}m ${remainingSecs}s)`;
+      deltaText = ` (Dauer seit letzter Aktion: ${diffMins}m ${remainingSecs}s)`;
     }
-    return `${idx + 1}. ${item.name} in Zone: ${item.zone}${deltaText}`;
+    const itemNames = group.map(i => `${i.name} (${i.zone})`).join(', ');
+    return `${idx + 1}. Gleichzeitig abgehakt: ${itemNames}${deltaText}`;
   }).join('\n');
 
-  const prompt = `
-Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge, von Anfang bis Ende):
+  // Fetch past insights (RAG as a single file)
+  const knowledgeRecord = db.prepare(`SELECT knowledge_text FROM ai_knowledge WHERE list_id = ? AND trip_id = 'global'`).get(listId);
+  const currentKnowledge = knowledgeRecord ? knowledgeRecord.knowledge_text : "Noch keine Erkenntnisse gespeichert.";
 
-${journeyWithDeltas}
+  const contextSection = `\nHier ist die aktuelle Datei mit dem historischen Wissen über das Supermarkt-Layout und das Einkaufsverhalten:\n\`\`\`text\n${currentKnowledge}\n\`\`\`\nBitte beziehe diese Informationen in deine Analyse ein.`;
+
+  const prompt = `
+Du bist ein Datenanalyst für Supermarkt-Layouts. Hier ist der zeitliche Ablauf, wie ein Nutzer beim letzten Einkauf Artikel abgehakt hat (in chronologischer Reihenfolge):
+Hinweis: Artikel, die innerhalb von 5 Sekunden abgehakt wurden, werden als "Gleichzeitig abgehakt" gruppiert.
+Ein einzelner Artikel, der komplett falsch liegt, sollte nicht direkt das ganze Layout verändern. Suche nach echten Mustern.
+
+${journeyWithDeltas}${contextSection}
 
 Deine Aufgaben:
 1. Erstelle einen kurzen Bericht über den Einkauf.
-2. Identifiziere Laufweg-Ineffizienzen (z.B. lange Pausen zwischen Artikeln oder Sprünge zwischen nicht zusammenhängenden Zonen).
-3. Erstelle eine einfache strukturierten Text oder Markdown (idealerweise ein Mermaid-Flowchart, falls du das kannst), die den Laufweg und die Ineffizienzen visualisiert.
+2. Identifiziere Laufweg-Ineffizienzen (z.B. lange Pausen oder Sprünge).
+3. Erstelle einen einfachen strukturierten Text oder Markdown, die den Laufweg und die Ineffizienzen visualisiert.
+4. Du bist auch ein KI-Agent, der die Wissensdatei bearbeiten kann. Wenn du durch diesen Einkauf etwas Neues gelernt hast oder ein altes Wissen korrigieren musst, füge am ENDE deines Berichts einen JSON-Block an, der exakt wie folgt formatiert ist (dieser wird programmatisch ausgelesen, um die Datei zu aktualisieren):
 
-Antworte bitte in einfachem und übersichtlichem Markdown.
+\`\`\`json
+{
+  "edits": [
+    {
+      "action": "replace",
+      "search": "alter Text, der ersetzt werden soll",
+      "replace": "neuer Text"
+    },
+    {
+      "action": "append",
+      "text": "Neuer Absatz mit neuen Erkenntnissen, der am Ende hinzugefügt wird."
+    }
+  ]
+}
+\`\`\`
+WICHTIG: Erstelle den JSON-Block NUR, wenn Änderungen oder Ergänzungen am bestehenden Wissen sinnvoll sind. Achte auf valides JSON.
   `.trim();
 
   try {
@@ -359,7 +430,40 @@ Antworte bitte in einfachem und übersichtlichem Markdown.
       stream: false
     });
 
-    return response.data.response.trim();
+    const responseText = response.data.response.trim();
+
+    // Extract JSON block for edits
+    const jsonMatch = responseText.match(/\`\`\`json\s*(\{[\s\S]*?\})\s*\`\`\`/);
+    if (jsonMatch && jsonMatch[1]) {
+      try {
+        const editsObj = JSON.parse(jsonMatch[1]);
+        if (editsObj && Array.isArray(editsObj.edits)) {
+          let updatedKnowledge = currentKnowledge;
+
+          editsObj.edits.forEach(edit => {
+            if (edit.action === 'replace' && edit.search && edit.replace) {
+              updatedKnowledge = updatedKnowledge.replace(edit.search, edit.replace);
+            } else if (edit.action === 'append' && edit.text) {
+              updatedKnowledge += (updatedKnowledge.length > 0 ? "\n\n" : "") + edit.text;
+            }
+          });
+
+          // Save the updated global knowledge
+          if (knowledgeRecord) {
+             db.prepare(`UPDATE ai_knowledge SET knowledge_text = ? WHERE list_id = ? AND trip_id = 'global'`).run(updatedKnowledge, listId);
+          } else {
+             db.prepare(`INSERT INTO ai_knowledge (list_id, trip_id, knowledge_text) VALUES (?, 'global', ?)`).run(listId, updatedKnowledge);
+          }
+          console.log("[Analyzer] Knowledge base updated via agent edits.");
+        }
+      } catch (err) {
+        console.error("[Analyzer] Failed to parse knowledge edits JSON:", err.message);
+      }
+    }
+
+    // Return the report without the JSON block for the user UI
+    const finalReport = responseText.replace(/\`\`\`json\s*\{[\s\S]*?\}\s*\`\`\`/g, '').trim();
+    return finalReport;
   } catch (error) {
     console.error("[Analyzer] Failed to run analysis:", error.message);
     return "Fehler bei der KI-Analyse. Bitte überprüfe die Ollama-Verbindung.";

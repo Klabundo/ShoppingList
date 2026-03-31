@@ -101,6 +101,81 @@ app.delete('/api/lists/:id/items', (req, res) => {
   }
 });
 
+// --- Trips Management ---
+app.get('/api/lists/:id/trips', (req, res) => {
+  const { id } = req.params;
+  try {
+    const rawCheckedItems = db.prepare(`
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+    `).all(id);
+
+    if (rawCheckedItems.length === 0) {
+      return res.json({ trips: [], knowledge: [] });
+    }
+
+    let trips = [];
+    let currentTrip = [rawCheckedItems[0]];
+    const gapHours = 4;
+
+    for (let i = 1; i < rawCheckedItems.length; i++) {
+      const prevTime = new Date(rawCheckedItems[i-1].checked_at).getTime();
+      const currTime = new Date(rawCheckedItems[i].checked_at).getTime();
+      const diffHours = (currTime - prevTime) / (1000 * 60 * 60);
+
+      if (diffHours > gapHours) {
+        if (currentTrip.length > 5) {
+          trips.push(currentTrip);
+        }
+        currentTrip = [rawCheckedItems[i]];
+      } else {
+        currentTrip.push(rawCheckedItems[i]);
+      }
+    }
+    if (currentTrip.length > 5) {
+      trips.push(currentTrip);
+    }
+
+    const aiKnowledge = db.prepare('SELECT knowledge_text FROM ai_knowledge WHERE list_id = ? AND trip_id = ?').get(id, 'global');
+
+    const formattedTrips = trips.map(trip => {
+      const tripId = new Date(trip[trip.length - 1].checked_at).toISOString().split('T')[0];
+      return {
+        tripId,
+        date: trip[0].checked_at,
+        itemCount: trip.length,
+        itemIds: trip.map(item => item.id)
+      };
+    }).reverse();
+
+    res.json({ trips: formattedTrips, knowledge: aiKnowledge ? aiKnowledge.knowledge_text : null });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/lists/:id/trips', (req, res) => {
+  const { id } = req.params;
+  const { itemIds, tripId } = req.body;
+  try {
+    if (itemIds && Array.isArray(itemIds)) {
+      const stmt = db.prepare('DELETE FROM items WHERE id = ? AND list_id = ?');
+      db.transaction(() => {
+        itemIds.forEach(itemId => {
+          stmt.run(itemId, id);
+        });
+      })();
+  }
+    // Note: We no longer delete knowledge by tripId as it's a global file now
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
 // --- Items Sync (Frontend sends offline changes) ---
 app.post('/api/lists/:id/sync', async (req, res) => {
   const { id } = req.params;
