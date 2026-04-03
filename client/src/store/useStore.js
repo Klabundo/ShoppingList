@@ -7,7 +7,7 @@ const generateId = () => Math.random().toString(36).substring(2, 9);
 export const useStore = create(
   persist(
     (set, get) => ({
-      listId: null,
+      listId: 'default',
       items: [],
       zones: ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'],
       settings: {

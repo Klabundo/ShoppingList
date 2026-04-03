@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
+import TripItem from '../components/TripItem';
 
 export default function SettingsPage() {
   const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, hardResetList, fetchTrips, deleteTrip } = useStore();
@@ -15,7 +16,6 @@ export default function SettingsPage() {
   const [tripsData, setTripsData] = useState({ trips: [], knowledge: [] });
   const [norishUrl, setNorishUrl] = useState(settings.norishUrl || '');
   const [norishApiKey, setNorishApiKey] = useState(settings.norishApiKey || '');
-  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const fetchModels = async () => {
@@ -81,14 +81,6 @@ export default function SettingsPage() {
     navigate('/');
   };
 
-  const link = `${window.location.origin}/?list=${listId}`;
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div className="max-w-md mx-auto min-h-screen pb-24 dark:bg-[#121212] transition-colors duration-300">
       <header className="sticky top-0 z-20 glass px-6 py-4 flex items-center justify-between border-b border-gray-200/50 dark:border-gray-800/50">
@@ -103,69 +95,6 @@ export default function SettingsPage() {
       </header>
 
       <div className="p-6 space-y-8 mt-4">
-        {/* Reset Section */}
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-red-100 dark:border-red-900/30">
-          <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
-            <Trash2 size={24} />
-            <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
-                Löscht alle Artikel von deiner Liste, behält aber deine Zonen-Einstellungen und gelernten Daten.
-              </p>
-              <button
-                onClick={async () => {
-                  if (window.confirm('Möchtest du wirklich alle Artikel von der Liste löschen?')) {
-                    await resetList();
-                    navigate('/');
-                  }
-                }}
-                className="w-full bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:hover:bg-orange-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
-              >
-                <Trash2 size={20} />
-                Nur Artikel löschen
-              </button>
-            </div>
-
-            <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
-                Löscht <strong>alles</strong>: Artikel, KI-Wissen, Einkaufshistorie und Zonen-Einstellungen.
-              </p>
-              <button
-                onClick={async () => {
-                  if (window.confirm('WARNUNG: Möchtest du wirklich ALLE Daten (inklusive Einstellungen und KI-Wissen) unwiderruflich löschen?')) {
-                    await hardResetList();
-                    navigate('/');
-                  }
-                }}
-                className="w-full bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
-              >
-                <Trash2 size={20} />
-                Vollständiger Reset (Alle Daten löschen)
-              </button>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Share Section */}
-        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
-          <div className="flex items-center gap-3 mb-4 text-blue-600 dark:text-blue-400">
-            <Share size={24} />
-            <h2 className="text-lg font-semibold dark:text-gray-200">Mit Familie teilen</h2>
-          </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
-            Kopiere diesen Link, um zusammen in Echtzeit an der gleichen Einkaufsliste zu arbeiten.
-          </p>
-          <div
-            onClick={handleCopy}
-            className="bg-gray-50 dark:bg-black/50 p-4 rounded-2xl text-sm font-mono break-all text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors"
-          >
-            {link}
-          </div>
-          {copied && <p className="text-xs text-green-500 font-medium mt-3 text-center animate-pulse">Link kopiert!</p>}
-        </motion.div>
-
         {/* Analysis Section */}
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3 mb-4 text-emerald-600 dark:text-emerald-400">
@@ -240,29 +169,13 @@ export default function SettingsPage() {
           ) : (
             <div className="space-y-3">
               {tripsData.trips.map((trip) => (
-                <div key={trip.tripId} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-black/30 rounded-2xl border border-gray-100 dark:border-gray-800">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <Calendar size={14} className="text-gray-400" />
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                        {new Date(trip.date).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{trip.itemCount} Artikel</span>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteTrip(trip.tripId, trip.itemIds)}
-                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
-                    title="Diesen Einkauf löschen (z.B. falscher Supermarkt)"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
+                <TripItem key={trip.tripId} trip={trip} handleDeleteTrip={handleDeleteTrip} />
               ))}
             </div>
           )}
         </motion.div>
 
+        {/* Norish Integration Section */}
         {/* Norish Integration Section */}
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.25 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
           <div className="flex items-center gap-3 mb-4 text-orange-600 dark:text-orange-400">
@@ -307,7 +220,7 @@ export default function SettingsPage() {
             <Cpu size={24} />
             <h2 className="text-lg font-semibold dark:text-gray-200">KI Modell Selector</h2>
           </div>
-
+          {/* ... omitted inner ... */}
           <div className="space-y-6">
               <div className="space-y-5 animate-in fade-in slide-in-from-top-2">
                 <div className="space-y-2">
@@ -374,6 +287,52 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
+          </div>
+        </motion.div>
+
+        {/* Reset Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-red-100 dark:border-red-900/30">
+          <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+            <Trash2 size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
+            <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
+                Löscht alle Artikel von deiner Liste, behält aber deine Zonen-Einstellungen und gelernten Daten.
+              </p>
+              <button
+                onClick={async () => {
+                  if (window.confirm('Möchtest du wirklich alle Artikel von der Liste löschen?')) {
+                    await resetList();
+                    navigate('/');
+                  }
+                }}
+                className="w-full bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:hover:bg-orange-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <Trash2 size={20} />
+                Nur Artikel löschen
+              </button>
+            </div>
+
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
+                Löscht <strong>alles</strong>: Artikel, KI-Wissen, Einkaufshistorie und Zonen-Einstellungen.
+              </p>
+              <button
+                onClick={async () => {
+                  if (window.confirm('WARNUNG: Möchtest du wirklich ALLE Daten (inklusive Einstellungen und KI-Wissen) unwiderruflich löschen?')) {
+                    await hardResetList();
+                    navigate('/');
+                  }
+                }}
+                className="w-full bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <Trash2 size={20} />
+                Vollständiger Reset (Alle Daten löschen)
+              </button>
+            </div>
           </div>
         </motion.div>
 
