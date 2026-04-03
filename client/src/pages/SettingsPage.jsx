@@ -6,7 +6,7 @@ import api from '../api';
 import { motion } from 'framer-motion';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, fetchTrips, deleteTrip } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, hardResetList, fetchTrips, deleteTrip } = useStore();
   const navigate = useNavigate();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -107,23 +107,45 @@ export default function SettingsPage() {
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-red-100 dark:border-red-900/30">
           <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
             <Trash2 size={24} />
-            <h2 className="text-lg font-semibold dark:text-gray-200">Liste leeren</h2>
+            <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
           </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
-            Löscht alle Artikel von deiner Liste, behält aber deine Zonen-Einstellungen und gelernten Daten.
-          </p>
-          <button
-            onClick={async () => {
-              if (window.confirm('Möchtest du wirklich alle Artikel von der Liste löschen?')) {
-                await resetList();
-                navigate('/');
-              }
-            }}
-            className="w-full bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
-          >
-            <Trash2 size={20} />
-            Alle Artikel löschen
-          </button>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
+                Löscht alle Artikel von deiner Liste, behält aber deine Zonen-Einstellungen und gelernten Daten.
+              </p>
+              <button
+                onClick={async () => {
+                  if (window.confirm('Möchtest du wirklich alle Artikel von der Liste löschen?')) {
+                    await resetList();
+                    navigate('/');
+                  }
+                }}
+                className="w-full bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:hover:bg-orange-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <Trash2 size={20} />
+                Nur Artikel löschen
+              </button>
+            </div>
+
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 leading-relaxed">
+                Löscht <strong>alles</strong>: Artikel, KI-Wissen, Einkaufshistorie und Zonen-Einstellungen.
+              </p>
+              <button
+                onClick={async () => {
+                  if (window.confirm('WARNUNG: Möchtest du wirklich ALLE Daten (inklusive Einstellungen und KI-Wissen) unwiderruflich löschen?')) {
+                    await hardResetList();
+                    navigate('/');
+                  }
+                }}
+                className="w-full bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <Trash2 size={20} />
+                Vollständiger Reset (Alle Daten löschen)
+              </button>
+            </div>
+          </div>
         </motion.div>
 
         {/* Share Section */}

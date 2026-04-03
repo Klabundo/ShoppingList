@@ -1,46 +1,9 @@
 
 > client@0.0.0 dev
-> vite --host 0.0.0.0 --port 5173
+> vite --host 0.0.0.0 --port 3000
 
 
-  VITE v8.0.3  ready in 487 ms
+  VITE v8.0.3  ready in 311 ms
 
-  ➜  Local:   http://localhost:5173/
-  ➜  Network: http://192.168.0.2:5173/
-3:22:46 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:22:46 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:22:57 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:22:57 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:23:42 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:23:42 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:25:30 PM [vite] (client) hmr update /src/pages/ListPage.jsx, /src/index.css
-3:25:44 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:25:44 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:26:26 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:26:26 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:26:34 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
-3:26:34 PM [vite] http proxy error: /api/lists
-Error: connect ECONNREFUSED 127.0.0.1:8762
-    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+  ➜  Local:   http://localhost:3000/
+  ➜  Network: http://192.168.0.2:3000/
