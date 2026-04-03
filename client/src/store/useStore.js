@@ -90,13 +90,48 @@ export const useStore = create(
         }
       },
 
+      hardResetList: async () => {
+        const { listId } = get();
+        if (!listId) return;
+
+        try {
+          await api.delete(`/lists/${listId}/all`);
+
+          set({
+            items: [],
+            syncQueue: [],
+            zones: ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'],
+            settings: {
+              ollamaModel: 'qwen:30b',
+              ollamaUrl: '',
+            }
+          });
+        } catch (error) {
+          console.error("Failed to hard reset list:", error);
+        }
+      },
+
       addTestData: () => set((state) => {
+        const now = new Date();
+        const past = new Date(now.getTime() - 1000 * 60 * 60 * 24); // 1 day ago
+
         const testItems = [
-          { name: 'Äpfel', quantity: '1kg' },
-          { name: 'Milch', quantity: '2L' },
-          { name: 'Pizza', quantity: '2x' },
-          { name: 'Brot', quantity: '1 Laib' },
-          { name: 'Eier', quantity: '10 Stück' }
+          { name: 'Äpfel', quantity: '1kg', checked: false },
+          { name: 'Milch', quantity: '2L', checked: false },
+          { name: 'Pizza', quantity: '2x', checked: false },
+          { name: 'Brot', quantity: '1 Laib', checked: false },
+          { name: 'Eier', quantity: '10 Stück', checked: false },
+          { name: 'Käse', quantity: '200g', checked: false },
+          { name: 'Bananen', quantity: '1 Staude', checked: false },
+          { name: 'Tomaten', quantity: '500g', checked: false },
+          { name: 'Nudeln', quantity: '500g', checked: false },
+          { name: 'Tomatensoße', quantity: '1 Glas', checked: false },
+          { name: 'Wasser', quantity: '1 Kasten', checked: true, checked_at: new Date(past.getTime() + 1000).toISOString(), zone: 'Getränke' },
+          { name: 'Orangensaft', quantity: '1L', checked: true, checked_at: new Date(past.getTime() + 2000).toISOString(), zone: 'Getränke' },
+          { name: 'Butter', quantity: '1 Stück', checked: true, checked_at: new Date(past.getTime() + 50000).toISOString(), zone: 'Kühlregal' },
+          { name: 'Joghurt', quantity: '4 Becher', checked: true, checked_at: new Date(past.getTime() + 55000).toISOString(), zone: 'Kühlregal' },
+          { name: 'Schokolade', quantity: '2 Tafeln', checked: true, checked_at: new Date(past.getTime() + 120000).toISOString(), zone: 'Kasse / Unbekannt' },
+          { name: 'Toilettenpapier', quantity: '1 Packung', checked: true, checked_at: new Date(past.getTime() + 200000).toISOString(), zone: 'Kasse / Unbekannt' }
         ];
 
         const newItems = testItems.map(item => ({
@@ -104,9 +139,9 @@ export const useStore = create(
           list_id: state.listId,
           name: item.name,
           quantity: item.quantity,
-          checked: false,
-          checked_at: null,
-          zone: 'Kasse / Unbekannt',
+          checked: item.checked,
+          checked_at: item.checked_at || null,
+          zone: item.zone || 'Kasse / Unbekannt',
           raw_api_data: null
         }));
 
