@@ -174,8 +174,7 @@ export default function ListPage() {
       {/* Sticky Header with Glassmorphism */}
       <header className="sticky top-0 z-20 glass px-6 py-4 flex justify-between items-center border-b border-gray-200/50 dark:border-gray-800/50">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">Smart Shop</h1>
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1">{doneItems.length} von {items.length} erledigt</p>
+          <h1 className="text-lg font-semibold tracking-tight text-gray-700 dark:text-gray-300">Smart Shop</h1>
         </div>
         <button
           onClick={() => navigate('/settings')}
