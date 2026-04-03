@@ -133,8 +133,29 @@ export default function ListPage() {
 
   const handleAdd = (e) => {
     e.preventDefault();
-    if (newItemName.trim()) {
-      addItem(newItemName, newItemQty);
+    const input = newItemName.trim();
+    if (input) {
+      let name = input;
+      let quantity = newItemQty;
+
+      // Simple regex to parse things like "2x Pizza", "Pizza 2x", "Äpfel 2kg", "2kg Äpfel"
+      const qtyPattern = /^(\d+(?:[.,]\d+)?\s*(?:x|kg|g|L|ml|Stück|Packung|Laib|Dose|Flasche|Gramm|Liter|Stk|Tafel|Tafeln|Becher|Glas|Gläser|Staude|Bund|Netz|Kasten))(?:\s+(.*))?$/i;
+      const qtyPatternEnd = /^(.*(?:[^\s\d]))\s+(\d+(?:[.,]\d+)?\s*(?:x|kg|g|L|ml|Stück|Packung|Laib|Dose|Flasche|Gramm|Liter|Stk|Tafel|Tafeln|Becher|Glas|Gläser|Staude|Bund|Netz|Kasten))$/i;
+
+      const matchStart = input.match(qtyPattern);
+      const matchEnd = input.match(qtyPatternEnd);
+
+      if (!quantity) {
+        if (matchStart) {
+          quantity = matchStart[1].trim();
+          name = matchStart[2] ? matchStart[2].trim() : name;
+        } else if (matchEnd) {
+          name = matchEnd[1].trim();
+          quantity = matchEnd[2].trim();
+        }
+      }
+
+      addItem(name, quantity);
       setNewItemName('');
       setNewItemQty('');
     }

@@ -2,7 +2,7 @@
 > server@1.0.0 start
 > node index.js
 
-[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  override existing env vars with { override: true }
+[dotenv@17.3.1] injecting env (0) from .env -- tip: 🔐 encrypt with Dotenvx: https://dotenvx.com
 PRAGMA journal_mode = WAL
 CREATE TABLE IF NOT EXISTS lists (
       id TEXT PRIMARY KEY,
@@ -45,3 +45,508 @@ CREATE TABLE IF NOT EXISTS ai_knowledge (
 Database initialized successfully.
 Running in development mode: API only
 Server running on port 8762 (0.0.0.0)
+SELECT id FROM lists WHERE id = 'default'
+INSERT OR IGNORE INTO lists (id) VALUES ('default')
+BEGIN
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Eingang / Obst & Gemüse', 0.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kühlregal', 1.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Tiefkühl', 2.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Getränke', 3.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kasse / Unbekannt', 4.0)
+COMMIT
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+BEGIN
+DELETE FROM items WHERE list_id = 'default'
+DELETE FROM ai_knowledge WHERE list_id = 'default'
+UPDATE lists SET settings = '{}' WHERE id = 'default'
+DELETE FROM zones_order WHERE list_id = 'default'
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Eingang / Obst & Gemüse', 0.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kühlregal', 1.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Tiefkühl', 2.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Getränke', 3.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kasse / Unbekannt', 4.0)
+COMMIT
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+BEGIN
+DELETE FROM items WHERE list_id = 'default'
+DELETE FROM ai_knowledge WHERE list_id = 'default'
+UPDATE lists SET settings = '{}' WHERE id = 'default'
+DELETE FROM zones_order WHERE list_id = 'default'
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Eingang / Obst & Gemüse', 0.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kühlregal', 1.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Tiefkühl', 2.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Getränke', 3.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kasse / Unbekannt', 4.0)
+COMMIT
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+BEGIN
+DELETE FROM items WHERE list_id = 'default'
+DELETE FROM ai_knowledge WHERE list_id = 'default'
+UPDATE lists SET settings = '{}' WHERE id = 'default'
+DELETE FROM zones_order WHERE list_id = 'default'
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Eingang / Obst & Gemüse', 0.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kühlregal', 1.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Tiefkühl', 2.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Getränke', 3.0)
+INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES ('default', 'Kasse / Unbekannt', 4.0)
+COMMIT
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+BEGIN
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('m87u3rx', 'default', 'Äpfel', '1kg', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('jsjq2ik', 'default', 'Milch', '2L', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('wjoppex', 'default', 'Pizza', '2x', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('55dzuge', 'default', 'Brot', '1 Laib', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('d5au29e', 'default', 'Eier', '10 Stück', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('mwbn1lt', 'default', 'Käse', '200g', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('dd0iq88', 'default', 'Bananen', '1 Staude', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('9uqa9er', 'default', 'Tomaten', '500g', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('h2xexqo', 'default', 'Nudeln', '500g', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('l7l1ocn', 'default', 'Tomatensoße', '1 Glas', 0.0, NULL, 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('25x9wxw', 'default', 'Wasser', '1 Kasten', 1.0, '2026-04-02T20:00:46.720Z', 'Getränke', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('uw9105m', 'default', 'Orangensaft', '1L', 1.0, '2026-04-02T20:00:47.720Z', 'Getränke', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('9bzm8e2', 'default', 'Butter', '1 Stück', 1.0, '2026-04-02T20:01:35.720Z', 'Kühlregal', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('wc9oy2l', 'default', 'Joghurt', '4 Becher', 1.0, '2026-04-02T20:01:40.720Z', 'Kühlregal', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('tl4prob', 'default', 'Schokolade', '2 Tafeln', 1.0, '2026-04-02T20:02:45.720Z', 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('qgh5tpi', 'default', 'Toilettenpapier', '1 Packung', 1.0, '2026-04-02T20:04:05.720Z', 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+COMMIT
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+BEGIN
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('dd0iq88', 'default', 'Bananen', '1 Staude', 1.0, '2026-04-03T20:00:47.089Z', 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+COMMIT
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+BEGIN
+
+            INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+            VALUES ('dd0iq88', 'default', 'Bananen', '1 Staude', 1.0, '2026-04-03T20:00:47.089Z', 'Kasse / Unbekannt', NULL, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+              name=excluded.name,
+              quantity=excluded.quantity,
+              checked=excluded.checked,
+              checked_at=excluded.checked_at,
+              zone=excluded.zone,
+              raw_api_data=excluded.raw_api_data,
+              updated_at=CURRENT_TIMESTAMP
+
+COMMIT
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+SELECT id FROM lists WHERE id = 'default'
+SELECT * FROM items WHERE list_id = 'default'
+SELECT * FROM zones_order WHERE list_id = 'default' ORDER BY sort_order ASC
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT knowledge_text FROM ai_knowledge WHERE list_id = 'default' AND trip_id = 'global'
+
+      SELECT id, name, zone, checked_at
+      FROM items
+      WHERE list_id = 'default' AND checked = 1 AND checked_at IS NOT NULL
+      ORDER BY checked_at ASC
+
+SELECT knowledge_text FROM ai_knowledge WHERE list_id = 'default' AND trip_id = 'global'

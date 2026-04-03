@@ -177,7 +177,13 @@ app.get('/api/lists/:id/trips', (req, res) => {
         tripId,
         date: trip[0].checked_at,
         itemCount: trip.length,
-        itemIds: trip.map(item => item.id)
+        itemIds: trip.map(item => item.id),
+        items: trip.map(item => ({
+          id: item.id,
+          name: item.name,
+          zone: item.zone,
+          checked_at: item.checked_at
+        }))
       };
     }).reverse();
 

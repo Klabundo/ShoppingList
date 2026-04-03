@@ -9,8 +9,5 @@ services:
     environment:
       - OLLAMA_URL=http://host.containers.internal:11434/api/generate # Point to host's Ollama if needed
     volumes:
-      - shop_data:/data
+      - ./data:/data
     restart: always
-
-volumes:
-  shop_data:

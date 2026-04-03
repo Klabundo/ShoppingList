@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import ListPage from './pages/ListPage';
 import SettingsPage from './pages/SettingsPage';
 import { useStore } from './store/useStore';
@@ -8,27 +8,18 @@ import api from './api';
 function AppWrapper() {
   const { listId, setListId, syncWithServer } = useStore();
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
     const initApp = async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      let idFromUrl = urlParams.get('list');
+      const defaultId = 'default';
 
-      if (idFromUrl) {
-        setListId(idFromUrl);
-      } else if (!listId) {
-        // Create new list
-        const newId = Math.random().toString(36).substring(2, 10);
+      if (listId !== defaultId) {
         try {
-          await api.post('/lists', { id: newId });
-          setListId(newId);
-          navigate(`/?list=${newId}`, { replace: true });
+          await api.post('/lists', { id: defaultId });
+          setListId(defaultId);
         } catch (error) {
           console.error("Failed to create list", error);
         }
-      } else if (listId && !idFromUrl) {
-         navigate(`/?list=${listId}`, { replace: true });
       }
 
       await syncWithServer();
