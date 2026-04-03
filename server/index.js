@@ -101,6 +101,37 @@ app.delete('/api/lists/:id/items', (req, res) => {
   }
 });
 
+app.delete('/api/lists/:id/all', (req, res) => {
+  const { id } = req.params;
+  try {
+    db.transaction(() => {
+      // Delete all items
+      db.prepare('DELETE FROM items WHERE list_id = ?').run(id);
+
+      // Delete all knowledge
+      db.prepare('DELETE FROM ai_knowledge WHERE list_id = ?').run(id);
+
+      // Reset settings
+      db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run('{}', id);
+
+      // Delete all custom zones order
+      db.prepare('DELETE FROM zones_order WHERE list_id = ?').run(id);
+
+      // Recreate default zones
+      const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
+      const zoneStmt = db.prepare('INSERT OR IGNORE INTO zones_order (list_id, zone_name, sort_order) VALUES (?, ?, ?)');
+      defaultZones.forEach((zone, index) => {
+        zoneStmt.run(id, zone, index);
+      });
+    })();
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Hard reset error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // --- Trips Management ---
 app.get('/api/lists/:id/trips', (req, res) => {
   const { id } = req.params;
