@@ -21,6 +21,7 @@ export const useStore = create(
       isAnalyzing: false,
       isOptimizing: false,
       isImportingNorish: false,
+      isFetchingSuggestions: false,
 
       setListId: (id) => set({ listId: id }),
 
@@ -311,6 +312,25 @@ export const useStore = create(
           });
         } catch (error) {
           console.error("Failed to delete trip:", error);
+        }
+      },
+
+      fetchSuggestions: async () => {
+        const { listId } = get();
+        if (!listId) return [];
+
+        set({ isFetchingSuggestions: true });
+        try {
+          const { data } = await api.post(`/lists/${listId}/suggestions`);
+          if (data && data.success) {
+            return data.suggestions || [];
+          }
+          return [];
+        } catch (error) {
+          console.error("Failed to fetch suggestions:", error);
+          return [];
+        } finally {
+          set({ isFetchingSuggestions: false });
         }
       }
     }),
