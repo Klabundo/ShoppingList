@@ -470,9 +470,79 @@ WICHTIG: Erstelle den JSON-Block NUR, wenn Änderungen oder Ergänzungen am best
   }
 }
 
+async function generateSuggestions(listId, model = 'qwen:30b', ollamaUrl = null) {
+  console.log(`[Suggestions] Generating suggestions for list: ${listId} using model: ${model}`);
+
+  // Fetch past insights (RAG as a single file)
+  const knowledgeRecord = db.prepare(`SELECT knowledge_text FROM ai_knowledge WHERE list_id = ? AND trip_id = 'global'`).get(listId);
+  const currentKnowledge = knowledgeRecord ? knowledgeRecord.knowledge_text : "Noch keine Erkenntnisse gespeichert.";
+
+  // Fetch recent items to avoid suggesting things they just bought recently
+  const recentItemsQuery = db.prepare(`
+    SELECT name
+    FROM items
+    WHERE list_id = ? AND checked = 1 AND checked_at IS NOT NULL
+    ORDER BY checked_at DESC
+    LIMIT 30
+  `).all(listId);
+
+  const recentItemsList = recentItemsQuery.map(i => i.name).join(', ');
+
+  const prompt = `
+Du bist ein intelligenter Einkaufsassistent. Basierend auf dem bisherigen Einkaufsverhalten des Nutzers sollst du 5 bis 8 Artikel vorschlagen, die der Nutzer vielleicht bald wieder einkaufen muss oder gerne kauft.
+
+Historisches Wissen über das Einkaufsverhalten:
+\`\`\`text
+${currentKnowledge}
+\`\`\`
+
+Kürzlich gekaufte Artikel (diese eher NICHT vorschlagen, es sei denn, sie werden sehr häufig gekauft):
+${recentItemsList}
+
+Aufgabe:
+Generiere eine Liste von 5 bis 8 Lebensmittel- oder Haushaltsartikeln als Vorschläge.
+Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown, keine Erklärungen:
+{
+  "suggestions": ["Artikel 1", "Artikel 2", "Artikel 3"]
+}
+  `.trim();
+
+  try {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    console.log(`[Suggestions] Requesting AI suggestions from ${finalUrl}...`);
+    const response = await axios.post(finalUrl, {
+      model: model,
+      prompt: prompt,
+      stream: false,
+      format: "json"
+    });
+
+    let output = response.data.response.trim();
+    if (output.startsWith("\`\`\`json")) {
+       output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
+    }
+    if (output.startsWith("\`\`\`")) {
+       output = output.replace(/^\`\`\`/, "").replace(/\`\`\`$/, "").trim();
+    }
+
+    let result = { suggestions: [] };
+    try {
+      result = JSON.parse(output);
+    } catch (e) {
+      console.error("[Suggestions] Failed to parse AI JSON response:", e.message);
+    }
+
+    return result.suggestions || [];
+  } catch (error) {
+    console.error("[Suggestions] Failed to generate suggestions:", error.message);
+    return [];
+  }
+}
+
 module.exports = {
   optimizeListZones,
   classifyItem,
   classifyItemsBulk,
-  analyzeShoppingTrip
+  analyzeShoppingTrip,
+  generateSuggestions
 };

@@ -446,6 +446,26 @@ app.post('/api/lists/:id/analyze', async (req, res) => {
   }
 });
 
+app.post('/api/lists/:id/suggestions', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+
+    const settings = JSON.parse(list.settings || '{}');
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
+
+    const { generateSuggestions } = require('./ollama');
+    const suggestions = await generateSuggestions(id, model, url);
+
+    res.json({ success: true, suggestions });
+  } catch (error) {
+    console.error("Suggestions error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/lists/:id/optimize', async (req, res) => {
   const { id } = req.params;
   try {

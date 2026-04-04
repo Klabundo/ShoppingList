@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
-import { Plus, Check, Trash2, Settings } from 'lucide-react';
+import { Plus, Check, Trash2, Settings, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -120,9 +120,11 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
 }
 
 export default function ListPage() {
-  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData, importFromNorish, isImportingNorish, settings } = useStore();
+  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData, importFromNorish, isImportingNorish, settings, isFetchingSuggestions, fetchSuggestions } = useStore();
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
+  const [isDoneCollapsed, setIsDoneCollapsed] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -166,8 +168,22 @@ export default function ListPage() {
     return acc;
   }, {});
 
-  const doneItems = items.filter(item => item.checked);
-  const progress = items.length === 0 ? 0 : Math.round((doneItems.length / items.length) * 100);
+  const twoDaysAgo = new Date();
+  twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+
+  const doneItems = items.filter(item => {
+    if (!item.checked) return false;
+    if (!item.checked_at) return true; // keep if no timestamp
+    return new Date(item.checked_at) >= twoDaysAgo;
+  });
+
+  const allDoneItemsForProgress = items.filter(item => item.checked);
+  const progress = items.length === 0 ? 0 : Math.round((allDoneItemsForProgress.length / items.length) * 100);
+
+  const handleLoadSuggestions = async () => {
+    const fetchedSuggestions = await fetchSuggestions();
+    setSuggestions(fetchedSuggestions);
+  };
 
   return (
     <div className="max-w-md mx-auto min-h-screen pb-24 transition-colors duration-300 dark:bg-[#121212]">
@@ -288,19 +304,76 @@ export default function ListPage() {
           <AnimatePresence>
             {doneItems.length > 0 && (
               <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-10 pt-6 border-t border-gray-200 dark:border-gray-800">
-                <h2 className="font-semibold text-gray-400 dark:text-gray-500 pb-2 mb-3 uppercase tracking-widest text-[11px] px-1">
-                  Erledigt
-                </h2>
-                <div className="space-y-1 opacity-70">
-                  <AnimatePresence>
-                    {doneItems.map(item => (
-                      <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
-                    ))}
-                  </AnimatePresence>
+                <div
+                  className="flex justify-between items-center pb-2 mb-3 px-1 cursor-pointer"
+                  onClick={() => setIsDoneCollapsed(!isDoneCollapsed)}
+                >
+                  <h2 className="font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-widest text-[11px]">
+                    Erledigt ({doneItems.length})
+                  </h2>
+                  <button className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
+                    {isDoneCollapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+                  </button>
                 </div>
+
+                <AnimatePresence>
+                  {!isDoneCollapsed && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="space-y-1 opacity-70 overflow-hidden"
+                    >
+                      <AnimatePresence>
+                        {doneItems.map(item => (
+                          <SwipeableItem key={item.id} item={item} toggleItem={toggleItem} deleteItem={deleteItem} />
+                        ))}
+                      </AnimatePresence>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* AI Suggestions Section */}
+          <div className="mt-12 mb-8 flex flex-col items-center">
+             {suggestions.length === 0 ? (
+                <button
+                  onClick={handleLoadSuggestions}
+                  disabled={isFetchingSuggestions}
+                  className="px-5 py-2.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-400 dark:hover:bg-indigo-900/40 text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isFetchingSuggestions ? (
+                    <div className="w-4 h-4 border-2 border-indigo-600 dark:border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <Sparkles size={16} />
+                  )}
+                  {isFetchingSuggestions ? 'Lade Vorschläge...' : 'KI Vorschläge laden'}
+                </button>
+             ) : (
+                <div className="w-full">
+                  <div className="flex items-center gap-2 mb-3 px-2 text-indigo-600 dark:text-indigo-400">
+                    <Sparkles size={16} />
+                    <h3 className="text-sm font-semibold">Vorschläge für dich</h3>
+                  </div>
+                  <div className="flex overflow-x-auto pb-4 pt-1 px-2 -mx-2 gap-2 hide-scrollbar">
+                     {suggestions.map((s, idx) => (
+                       <button
+                         key={idx}
+                         onClick={() => {
+                           addItem(s);
+                           setSuggestions(suggestions.filter(item => item !== s));
+                         }}
+                         className="flex-none px-4 py-2 bg-white dark:bg-[#1e1e1e] border border-indigo-100 dark:border-indigo-900/50 rounded-full text-sm shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-gray-700 dark:text-gray-300 whitespace-nowrap"
+                       >
+                         + {s}
+                       </button>
+                     ))}
+                  </div>
+                </div>
+             )}
+          </div>
         </div>
       </div>
     </div>
