@@ -4,6 +4,36 @@ import api from '../api';
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
+const parseQty = (q) => {
+  if (!q) return null;
+  const match = String(q).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/i);
+  if (match) {
+    return { num: parseFloat(match[1].replace(',', '.')), unit: match[2].trim().toLowerCase(), originalUnit: match[2].trim() };
+  }
+  return null;
+};
+
+const mergeQuantities = (q1, q2) => {
+  if (!q1 && !q2) return "2x";
+
+  let str1 = q1 || "1x";
+  let str2 = q2 || "1x";
+
+  const p1 = parseQty(str1);
+  const p2 = parseQty(str2);
+
+  if (p1 && p2 && p1.unit === p2.unit) {
+      const sum = p1.num + p2.num;
+      const sumStr = Number.isInteger(sum) ? sum.toString() : sum.toFixed(2).replace('.', ',');
+      const unitStr = p1.originalUnit || p2.originalUnit;
+      return unitStr ? `${sumStr}${unitStr === 'x' ? 'x' : ' ' + unitStr}` : sumStr;
+  } else {
+      if (!q1) return q2;
+      if (!q2) return q1;
+      return `${q1} + ${q2}`;
+  }
+};
+
 export const useStore = create(
   persist(
     (set, get) => ({
@@ -30,6 +60,20 @@ export const useStore = create(
       })),
 
       addItem: (name, quantity = '') => set((state) => {
+        const existingItem = state.items.find(
+          item => !item.checked && item.name.trim().toLowerCase() === name.trim().toLowerCase()
+        );
+
+        if (existingItem) {
+          const newQuantity = mergeQuantities(existingItem.quantity, quantity);
+          const updatedItem = { ...existingItem, quantity: newQuantity };
+
+          return {
+            items: state.items.map(item => item.id === existingItem.id ? updatedItem : item),
+            syncQueue: [...state.syncQueue, { type: 'UPDATE', payload: updatedItem }]
+          };
+        }
+
         const newItem = {
           id: generateId(),
           list_id: state.listId,
