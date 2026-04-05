@@ -11,15 +11,23 @@ function AppWrapper() {
 
   useEffect(() => {
     const initApp = async () => {
-      const defaultId = 'default';
+      const params = new URLSearchParams(window.location.search);
+      const urlListId = params.get('list');
 
-      if (listId !== defaultId) {
-        try {
-          await api.post('/lists', { id: defaultId });
-          setListId(defaultId);
-        } catch (error) {
-          console.error("Failed to create list", error);
-        }
+      let currentListId = listId;
+
+      if (urlListId && urlListId !== listId) {
+        currentListId = urlListId;
+        useStore.setState({ listId: urlListId, items: [], syncQueue: [] });
+      } else if (!currentListId) {
+        currentListId = 'default';
+        useStore.setState({ listId: 'default' });
+      }
+
+      try {
+        await api.post('/lists', { id: currentListId });
+      } catch (error) {
+        console.error("Failed to ensure list exists", error);
       }
 
       await syncWithServer();
