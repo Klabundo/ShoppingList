@@ -265,6 +265,43 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       });
     })();
 
+    // After transaction, sync with Norish for updated items
+    try {
+      const listSettingsRow = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+      if (listSettingsRow && listSettingsRow.settings) {
+        const settings = JSON.parse(listSettingsRow.settings);
+        if (settings.norishUrl && settings.norishApiKey) {
+          let baseUrl = settings.norishUrl.replace(/\/+$/, '');
+          const norishToggleUrl = `${baseUrl}/api/trpc/groceries.toggle`;
+
+          for (const change of changes) {
+            const { type, payload } = change;
+            if (type === 'UPDATE' && payload.id && payload.id.startsWith('norish-') && payload.checked !== undefined) {
+              const norishId = payload.id.replace('norish-', '');
+
+              // Fire and forget to avoid blocking sync response
+              axios.post(norishToggleUrl, {
+                json: {
+                  groceryIds: [norishId],
+                  isDone: !!payload.checked
+                }
+              }, {
+                headers: {
+                  'x-api-key': settings.norishApiKey,
+                  'Authorization': `Bearer ${settings.norishApiKey}`,
+                  'Content-Type': 'application/json'
+                }
+              }).catch(err => {
+                console.error(`[Norish Sync] Failed to toggle grocery ${norishId}:`, err.message);
+              });
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[Norish Sync] Failed to process Norish sync:", err);
+    }
+
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     res.json({ success: true, items, zones });
