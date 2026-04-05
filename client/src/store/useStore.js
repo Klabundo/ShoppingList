@@ -279,9 +279,7 @@ export const useStore = create(
                items: data.items || get().items,
                zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
              });
-             if (data.addedCount > 0) {
-                 sortItems();
-             }
+             sortItems();
           }
         } catch (error) {
           console.error("Norish import failed:", error);
