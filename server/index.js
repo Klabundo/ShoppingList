@@ -537,18 +537,22 @@ app.post('/api/lists/:id/norish-import', async (req, res) => {
 
          groceries.forEach(grocery => {
            // Skip groceries that are marked as done
-           if (grocery.done) return;
+           if (grocery.done || grocery.isDone) return;
 
            const itemName = grocery.name || 'Unbekannt';
 
            // Generate a pseudo-random ID to avoid conflicts, or use Norish ID if we want to sync
            const itemId = grocery.id ? `norish-${grocery.id}` : Math.random().toString(36).substring(2, 9);
 
+           const amount = grocery.amount != null ? grocery.amount : '';
+           const unit = grocery.unit ? grocery.unit : '';
+           const quantityStr = [amount, unit].filter(Boolean).join(' ');
+
            stmtInsert.run({
              id: itemId,
              list_id: id,
              name: itemName,
-             quantity: '', // Norish doesn't seem to have a flat quantity field based on typical schemas, or it's handled differently
+             quantity: quantityStr,
              checked: 0,
              zone: 'Kasse / Unbekannt',
              raw_api_data: JSON.stringify(grocery)
