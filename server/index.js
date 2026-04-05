@@ -514,7 +514,17 @@ app.post('/api/lists/:id/norish-import', async (req, res) => {
     });
 
     if (response.data && response.data.result && response.data.result.data && response.data.result.data.json) {
-       const groceries = response.data.result.data.json;
+       let groceries = response.data.result.data.json;
+
+       // Norish tRPC returns an object { groceries, recurringGroceries, recipeMap }
+       if (groceries && !Array.isArray(groceries) && Array.isArray(groceries.groceries)) {
+         groceries = groceries.groceries;
+       }
+
+       if (!Array.isArray(groceries)) {
+         console.error("[Norish] Expected an array of groceries but got:", typeof groceries);
+         return res.status(500).json({ error: 'Unexpected API response format from Norish' });
+       }
 
        let addedCount = 0;
 
