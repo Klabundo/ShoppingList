@@ -346,9 +346,10 @@ app.post('/api/lists/:id/sort-item', async (req, res) => {
 
     const classification = await classifyItem(item.name, model, url, availableZones, contextItems);
 
-    if (classification) {
-       const stmtUpdate = db.prepare('UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND id = ?');
-       stmtUpdate.run(classification, id, item.id);
+    if (classification && classification.zone) {
+       const finalName = classification.newName || item.name;
+       const stmtUpdate = db.prepare('UPDATE items SET zone = ?, name = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND id = ?');
+       stmtUpdate.run(classification.zone, finalName, id, item.id);
     }
 
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
@@ -395,10 +396,11 @@ app.post('/api/lists/:id/sort', async (req, res) => {
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
-         const stmtUpdate = db.prepare('UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND name = ? AND checked = 0 AND zone = ?');
+         const stmtUpdate = db.prepare('UPDATE items SET zone = ?, name = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND name = ? AND checked = 0 AND zone = ?');
          classifications.forEach(c => {
-           if (c.itemName && c.zone) {
-             stmtUpdate.run(c.zone, id, c.itemName, 'Kasse / Unbekannt');
+           if (c.originalName && c.zone) {
+             const finalName = c.newName || c.originalName;
+             stmtUpdate.run(c.zone, finalName, id, c.originalName, 'Kasse / Unbekannt');
            }
          });
        })();
