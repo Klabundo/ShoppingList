@@ -102,7 +102,7 @@ export default function SettingsPage() {
             <h2 className="text-lg font-semibold dark:text-gray-200">Einkaufs-Analyse</h2>
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 leading-relaxed">
-            Analysiere deinen letzten Einkauf, um Laufweg-Ineffizienzen zu erkennen und deinen Weg durch den Supermarkt zu optimieren.
+            Analysiere deine vergangenen Einkäufe (anhand der Reihenfolge abgehakter Artikel), um Laufweg-Ineffizienzen zu erkennen. Die KI erstellt dir einen Analyse-Bericht und kann auf Wunsch deine Zonenreihenfolge automatisch anpassen.
           </p>
 
           <div className="flex flex-col gap-3 mb-4">
@@ -119,7 +119,7 @@ export default function SettingsPage() {
               ) : (
                 <Activity size={20} />
               )}
-              {isAnalyzing ? 'Analysiere...' : 'Einkauf logisch analysieren'}
+              {isAnalyzing ? 'Analysiere...' : 'Einkaufsverhalten analysieren (Bericht erstellen)'}
             </button>
             
             <button
@@ -132,7 +132,7 @@ export default function SettingsPage() {
               ) : (
                 <Save size={20} />
               )}
-              {isOptimizing ? 'Optimiere...' : 'Laufweg verbessern (Neuen Plan anlegen)'}
+              {isOptimizing ? 'Optimiere...' : 'Zonenreihenfolge anpassen (Laufweg optimieren)'}
             </button>
           </div>
 
