@@ -253,10 +253,16 @@ async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null, avai
   const contextStr = contextItems ? `Zur Orientierung, hier sind einige bereits einsortierte Artikel. Sortiere Artikel primär nach logischen, warenkundlichen Kategorien. (z. B. wenn du weißt, wo Ananas liegt, lege Äpfel im Zweifel in dieselbe Kategorie):\n${contextItems}\n\n` : '';
 
   const prompt = `
-${contextStr}Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu:
-${zonesToUse.join(', ')}
+${contextStr}Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu.
+Falls der Artikelname ungeschickt formatiert ist oder unnötige Beschreibungen enthält (z. B. "reife banane zerdrückt"), korrigiere den Namen auf eine saubere, standardisierte Form (z. B. "Banane"). Andernfalls behalte den Originalnamen bei.
 
-Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
+Verfügbare Kategorien: ${zonesToUse.join(', ')}
+
+Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown, keine Erklärungen:
+{
+  "zone": "Exakter Kategoriename",
+  "newName": "Bereinigter Artikelname"
+}
   `.trim();
 
   try {
@@ -264,19 +270,39 @@ Antworte NUR mit dem exakten Namen der Kategorie. Keine Erklärungen.
     const response = await axios.post(finalUrl, {
       model: model,
       prompt: prompt,
-      stream: false
+      stream: false,
+      format: "json"
     });
 
-    let answer = response.data.response.trim();
-    if (zonesToUse.includes(answer)) {
-      return answer;
+    let output = response.data.response.trim();
+    if (output.startsWith("\`\`\`json")) {
+       output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
     }
-    // Fallback if AI hallucinates
-    const matched = zonesToUse.find(z => answer.includes(z));
-    return matched || 'Kasse / Unbekannt';
+    if (output.startsWith("\`\`\`")) {
+       output = output.replace(/^\`\`\`/, "").replace(/\`\`\`$/, "").trim();
+    }
+
+    let result;
+    try {
+      result = JSON.parse(output);
+    } catch (e) {
+      // Fallback fallback if JSON fails
+      let answer = output;
+      const matched = zonesToUse.find(z => answer.includes(z));
+      return { zone: matched || 'Kasse / Unbekannt', newName: itemName };
+    }
+
+    let zone = result.zone || 'Kasse / Unbekannt';
+    if (!zonesToUse.includes(zone)) {
+       const matched = zonesToUse.find(z => zone.includes(z));
+       zone = matched || 'Kasse / Unbekannt';
+    }
+    let newName = result.newName || itemName;
+
+    return { zone, newName };
   } catch (error) {
     console.log("[Ollama] Fallback for item classification used due to error");
-    return 'Kasse / Unbekannt'; // fallback
+    return { zone: 'Kasse / Unbekannt', newName: itemName }; // fallback
   }
 }
 
@@ -288,7 +314,9 @@ async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null
 
   const itemsList = itemNames.map((name, idx) => `${idx + 1}. ${name}`).join('\n');
   const prompt = `
-${contextStr}Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein:
+${contextStr}Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein.
+Falls ein Artikelname ungeschickt formatiert ist oder unnötige Beschreibungen enthält (z. B. "reife banane zerdrückt"), korrigiere den Namen im Feld "newName" auf eine saubere, standardisierte Form (z. B. "Banane"). Andernfalls übernimm den Originalnamen in "newName".
+
 Verfügbare Kategorien: ${zonesToUse.join(', ')}
 
 Artikel:
@@ -296,7 +324,7 @@ ${itemsList}
 
 Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown (z.B. keine \`\`\`json Blöcke), keine Erklärungen:
 {
-  "classifications": [{"itemName": "Artikelname", "zone": "Kategorie"}]
+  "classifications": [{"originalName": "Exakter Originalname", "newName": "Bereinigter Name", "zone": "Kategorie"}]
 }
   `.trim();
 
@@ -342,7 +370,11 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
          const matched = zonesToUse.find(z => zone.includes(z));
          zone = matched || 'Kasse / Unbekannt';
       }
-      return { itemName: String(c.itemName || ''), zone };
+      return {
+        originalName: String(c.originalName || c.itemName || ''),
+        newName: String(c.newName || c.originalName || c.itemName || ''),
+        zone
+      };
     });
 
   } catch (error) {
