@@ -60,7 +60,9 @@ app.get('/api/lists/:id/items', (req, res) => {
 
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
-    res.json({ items, zones });
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    const settings = list && list.settings ? JSON.parse(list.settings) : {};
+    res.json({ items, zones, settings });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -304,7 +306,9 @@ app.post('/api/lists/:id/sync', async (req, res) => {
 
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
-    res.json({ success: true, items, zones });
+    const listRow = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    const updatedSettings = listRow && listRow.settings ? JSON.parse(listRow.settings) : {};
+    res.json({ success: true, items, zones, settings: updatedSettings });
   } catch (error) {
     console.error("Sync error:", error);
     res.status(500).json({ error: error.message });

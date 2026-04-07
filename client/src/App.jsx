@@ -18,7 +18,12 @@ function AppWrapper() {
 
       if (urlListId && urlListId !== listId) {
         currentListId = urlListId;
-        useStore.setState({ listId: urlListId, items: [], syncQueue: [] });
+        useStore.setState({
+          listId: urlListId,
+          items: [],
+          syncQueue: [],
+          settings: { ollamaModel: 'qwen:30b', ollamaUrl: '' }
+        });
       } else if (!currentListId) {
         currentListId = 'default';
         useStore.setState({ listId: 'default' });
