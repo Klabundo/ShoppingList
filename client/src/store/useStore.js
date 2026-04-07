@@ -55,9 +55,19 @@ export const useStore = create(
 
       setListId: (id) => set({ listId: id }),
 
-      setSettings: (newSettings) => set((state) => ({
-        settings: { ...state.settings, ...newSettings }
-      })),
+      setSettings: (newSettings) => {
+        set((state) => ({
+          settings: { ...state.settings, ...newSettings }
+        }));
+
+        // Asynchronously persist to backend if a listId is present
+        const { listId, settings } = get();
+        if (listId && listId !== 'default') {
+          api.post(`/lists/${listId}/settings`, { settings }).catch(err => {
+            console.error("Failed to auto-save settings to server", err);
+          });
+        }
+      },
 
       addItem: (name, quantity = '') => set((state) => {
         const existingItem = state.items.find(
@@ -205,19 +215,23 @@ export const useStore = create(
 
         try {
           if (syncQueue.length > 0) {
-            await api.post(`/lists/${listId}/sync`, { changes: syncQueue });
+            const { data: syncData } = await api.post(`/lists/${listId}/sync`, { changes: syncQueue });
             // Remove sent items from queue.
             // Better strategy for production: keep items in queue that failed to sync, but for this MVP clearing is ok on success.
-            set({ syncQueue: [] });
+            set((state) => ({
+              syncQueue: [],
+              settings: syncData && syncData.settings ? { ...state.settings, ...syncData.settings } : state.settings
+            }));
           }
 
           // Fetch latest state (which contains sorted zones)
           const { data } = await api.get(`/lists/${listId}/items`);
           if (data) {
-             set({
+             set((state) => ({
                items: data.items || [],
-               zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
-             });
+               zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones,
+               settings: data.settings ? { ...state.settings, ...data.settings } : state.settings
+             }));
           }
         } catch (error) {
           console.error("Sync failed, will retry later:", error);
