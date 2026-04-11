@@ -564,6 +564,113 @@ app.post('/api/lists/:id/suggestions', async (req, res) => {
   }
 });
 
+// --- Zone Management ---
+
+// Create a new zone
+app.post('/api/lists/:id/zones', (req, res) => {
+  const { id } = req.params;
+  const { zoneName } = req.body;
+  if (!zoneName || !zoneName.trim()) {
+    return res.status(400).json({ error: 'zoneName is required' });
+  }
+  try {
+    const name = zoneName.trim();
+    const existing = db.prepare('SELECT id FROM zones_order WHERE list_id = ? AND zone_name = ?').get(id, name);
+    if (existing) {
+      return res.status(409).json({ error: 'Zone already exists' });
+    }
+    const maxOrder = db.prepare('SELECT MAX(sort_order) as maxOrder FROM zones_order WHERE list_id = ?').get(id);
+    const newOrder = (maxOrder && maxOrder.maxOrder !== null) ? maxOrder.maxOrder + 1 : 0;
+    db.prepare('INSERT INTO zones_order (list_id, zone_name, sort_order) VALUES (?, ?, ?)').run(id, name, newOrder);
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    res.json({ success: true, zones });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete a zone (moves all its items to "Kasse / Unbekannt")
+app.delete('/api/lists/:id/zones', (req, res) => {
+  const { id } = req.params;
+  const { zoneName } = req.body;
+  if (!zoneName) {
+    return res.status(400).json({ error: 'zoneName is required' });
+  }
+  if (zoneName === 'Kasse / Unbekannt') {
+    return res.status(400).json({ error: '"Kasse / Unbekannt" cannot be deleted' });
+  }
+  try {
+    db.transaction(() => {
+      // Move items in this zone to fallback
+      db.prepare(`UPDATE items SET zone = 'Kasse / Unbekannt', updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND zone = ?`).run(id, zoneName);
+      // Remove the zone
+      db.prepare('DELETE FROM zones_order WHERE list_id = ? AND zone_name = ?').run(id, zoneName);
+    })();
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+    res.json({ success: true, zones, items });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AI-powered category management
+app.post('/api/lists/:id/manage-categories', async (req, res) => {
+  const { id } = req.params;
+  try {
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+
+    const settings = JSON.parse(list.settings || '{}');
+    const model = settings.ollamaModel || 'qwen:30b';
+    const url = settings.ollamaUrl || null;
+
+    const { manageCategories } = require('./ollama');
+    const result = await manageCategories(id, model, url);
+
+    const { createZones = [], deleteZones = [], summary = '' } = result;
+
+    db.transaction(() => {
+      // 1. Create new zones
+      createZones.forEach(({ name, items: zoneItems }) => {
+        if (!name || !name.trim()) return;
+        const zoneName = name.trim();
+        const existing = db.prepare('SELECT id FROM zones_order WHERE list_id = ? AND zone_name = ?').get(id, zoneName);
+        if (!existing) {
+          const maxOrder = db.prepare('SELECT MAX(sort_order) as maxOrder FROM zones_order WHERE list_id = ?').get(id);
+          const newOrder = (maxOrder && maxOrder.maxOrder !== null) ? maxOrder.maxOrder + 1 : 0;
+          db.prepare('INSERT INTO zones_order (list_id, zone_name, sort_order) VALUES (?, ?, ?)').run(id, zoneName, newOrder);
+          console.log(`[CategoryManager] Created zone: ${zoneName}`);
+        }
+        // Move suggested items to new zone
+        if (Array.isArray(zoneItems)) {
+          zoneItems.forEach(itemName => {
+            if (itemName) {
+              db.prepare(`UPDATE items SET zone = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND name = ? AND checked = 0`).run(zoneName, id, itemName);
+            }
+          });
+        }
+      });
+
+      // 2. Delete zones (move items to fallback first)
+      deleteZones.forEach(({ name }) => {
+        if (!name || name === 'Kasse / Unbekannt') return;
+        db.prepare(`UPDATE items SET zone = 'Kasse / Unbekannt', updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND zone = ?`).run(id, name);
+        db.prepare('DELETE FROM zones_order WHERE list_id = ? AND zone_name = ?').run(id, name);
+        console.log(`[CategoryManager] Deleted zone: ${name}`);
+      });
+    })();
+
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+
+    res.json({ success: true, zones, items, summary, createZones, deleteZones });
+  } catch (error) {
+    console.error("Manage categories error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/lists/:id/optimize', async (req, res) => {
   const { id } = req.params;
   try {
