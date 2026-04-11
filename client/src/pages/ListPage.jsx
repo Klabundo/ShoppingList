@@ -120,7 +120,7 @@ function SwipeableItem({ item, toggleItem, deleteItem }) {
 }
 
 export default function ListPage() {
-  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData, importFromNorish, isImportingNorish, settings, isFetchingSuggestions, fetchSuggestions } = useStore();
+  const { items, addItem, toggleItem, deleteItem, zones, syncWithServer, isSorting, sortProgress, sortTotal, sortItems, addTestData, importFromNorish, isImportingNorish, importFromAlexa, isImportingAlexa, settings, isFetchingSuggestions, fetchSuggestions } = useStore();
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('');
   const [isDoneCollapsed, setIsDoneCollapsed] = useState(false);
@@ -276,6 +276,27 @@ export default function ListPage() {
                   <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h10"/><path d="M9 8v8"/><path d="M15 8v8"/><path d="M22 12h-3"/><path d="m19 9-3 3 3 3"/></svg>
                 )}
                 {isImportingNorish ? 'Importiere...' : isSorting ? `Sortiere (${sortProgress}/${sortTotal})` : 'Norish Liste laden & sortieren'}
+              </button>
+            </motion.div>
+          )}
+
+          {/* Alexa Import Button */}
+          {settings.alexaConnected && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-center mb-4 px-1">
+              <button
+                onClick={async () => {
+                  await importFromAlexa();
+                  syncWithServer();
+                }}
+                disabled={isImportingAlexa || isSorting}
+                className="px-6 py-2.5 w-full bg-sky-50 text-sky-600 hover:bg-sky-100 dark:bg-sky-900/20 dark:text-sky-400 dark:hover:bg-sky-900/40 rounded-2xl text-sm font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {(isImportingAlexa || isSorting) ? (
+                  <div className="w-4 h-4 border-2 border-sky-600 dark:border-sky-400 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                )}
+                {isImportingAlexa ? 'Importiere...' : isSorting ? `Sortiere (${sortProgress}/${sortTotal})` : 'Alexa Liste laden & sortieren'}
               </button>
             </motion.div>
           )}
