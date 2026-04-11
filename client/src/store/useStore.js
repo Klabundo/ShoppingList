@@ -51,6 +51,7 @@ export const useStore = create(
       isAnalyzing: false,
       isOptimizing: false,
       isImportingNorish: false,
+      isImportingAlexa: false,
       isFetchingSuggestions: false,
 
       setListId: (id) => set({ listId: id }),
@@ -344,6 +345,43 @@ export const useStore = create(
           alert("Fehler beim Importieren aus Norish. Bitte URL und API Key überprüfen.");
         } finally {
           set({ isImportingNorish: false });
+        }
+      },
+
+      importFromAlexa: async () => {
+        const { listId, syncWithServer, sortItems } = get();
+        if (!listId) return;
+
+        set({ isImportingAlexa: true });
+        try {
+          await syncWithServer();
+          const { data } = await api.post(`/lists/${listId}/alexa-import`);
+          if (data && data.success) {
+            set({
+              items: data.items || get().items,
+              zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
+            });
+            sortItems();
+          }
+        } catch (error) {
+          console.error("Alexa import failed:", error);
+          if (error.response && error.response.status === 401) {
+            alert("Alexa ist nicht verbunden oder der Token ist abgelaufen. Bitte erneut in den Einstellungen verbinden.");
+          } else {
+            alert("Fehler beim Importieren aus Alexa.");
+          }
+        } finally {
+          set({ isImportingAlexa: false });
+        }
+      },
+
+      disconnectAlexa: async () => {
+        const { listId } = get();
+        if (!listId) return;
+        try {
+          await api.delete(`/lists/${listId}/alexa-disconnect`);
+        } catch (error) {
+          console.error("Failed to disconnect Alexa:", error);
         }
       },
 

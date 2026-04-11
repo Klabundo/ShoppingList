@@ -6,12 +6,21 @@ const db = require('./db/init');
 const { classifyItem, classifyItemsBulk } = require('./ollama');
 const axios = require('axios');
 const foodAPI = require('./foodApi');
+const alexaApi = require('./alexa');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const PORT = process.env.PORT || 8762;
+
+// Strip sensitive Alexa tokens before sending settings to the frontend
+function sanitizeSettings(settings) {
+  if (!settings) return {};
+  const { alexaAccessToken, alexaRefreshToken, alexaTokenExpiry, alexaShoppingListId, ...safe } = settings;
+  safe.alexaConnected = !!(alexaAccessToken && alexaRefreshToken);
+  return safe;
+}
 
 // =======================
 // API ROUTES
@@ -61,7 +70,7 @@ app.get('/api/lists/:id/items', (req, res) => {
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
-    const settings = list && list.settings ? JSON.parse(list.settings) : {};
+    const settings = sanitizeSettings(list && list.settings ? JSON.parse(list.settings) : {});
     res.json({ items, zones, settings });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -84,7 +93,7 @@ app.get('/api/lists/:id/settings', (req, res) => {
     const { id } = req.params;
     try {
         const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
-        res.json({ settings: list ? JSON.parse(list.settings) : {} });
+        res.json({ settings: sanitizeSettings(list ? JSON.parse(list.settings) : {}) });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -304,10 +313,56 @@ app.post('/api/lists/:id/sync', async (req, res) => {
       console.error("[Norish Sync] Failed to process Norish sync:", err);
     }
 
+    // Sync checked state back to Alexa (fire-and-forget)
+    try {
+      const listSettingsRow2 = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+      if (listSettingsRow2 && listSettingsRow2.settings) {
+        const s = JSON.parse(listSettingsRow2.settings);
+        if (s.alexaAccessToken && s.alexaShoppingListId) {
+          const clientId = process.env.ALEXA_CLIENT_ID;
+          const clientSecret = process.env.ALEXA_CLIENT_SECRET;
+          let accessToken = s.alexaAccessToken;
+
+          // Refresh token if expired
+          if (s.alexaTokenExpiry && Date.now() > s.alexaTokenExpiry - 60000 && clientId && clientSecret) {
+            try {
+              const newTokens = await alexaApi.refreshAccessToken(clientId, clientSecret, s.alexaRefreshToken);
+              accessToken = newTokens.access_token;
+              s.alexaAccessToken = newTokens.access_token;
+              if (newTokens.refresh_token) s.alexaRefreshToken = newTokens.refresh_token;
+              s.alexaTokenExpiry = Date.now() + (newTokens.expires_in * 1000);
+              db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(s), id);
+            } catch (refreshErr) {
+              console.error('[Alexa Sync] Token refresh failed:', refreshErr.message);
+            }
+          }
+
+          for (const change of changes) {
+            const { type, payload } = change;
+            if (type === 'UPDATE' && payload.id && payload.id.startsWith('alexa-') && payload.checked !== undefined) {
+              const rawData = payload.raw_api_data ? (typeof payload.raw_api_data === 'string' ? JSON.parse(payload.raw_api_data) : payload.raw_api_data) : null;
+              if (rawData && rawData.id && rawData.version !== undefined) {
+                alexaApi.updateListItem(
+                  accessToken,
+                  s.alexaShoppingListId,
+                  rawData.id,
+                  rawData.value || payload.name,
+                  payload.checked ? 'completed' : 'active',
+                  rawData.version
+                ).catch(err => console.error(`[Alexa Sync] Failed to update item ${rawData.id}:`, err.message));
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[Alexa Sync] Failed to process Alexa sync:", err);
+    }
+
     const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
     const listRow = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
-    const updatedSettings = listRow && listRow.settings ? JSON.parse(listRow.settings) : {};
+    const updatedSettings = sanitizeSettings(listRow && listRow.settings ? JSON.parse(listRow.settings) : {});
     res.json({ success: true, items, zones, settings: updatedSettings });
   } catch (error) {
     console.error("Sync error:", error);
@@ -619,6 +674,187 @@ app.post('/api/lists/:id/norish-import', async (req, res) => {
   } catch (error) {
     console.error("[Norish] Failed to fetch or import groceries:", error.message);
     res.status(500).json({ error: 'Failed to import from Norish' });
+  }
+});
+
+// =======================
+// ALEXA INTEGRATION
+// =======================
+
+// Step 1: Frontend calls this to get the Amazon OAuth URL
+app.get('/api/alexa/oauth/start', (req, res) => {
+  const { listId } = req.query;
+  const clientId = process.env.ALEXA_CLIENT_ID;
+
+  if (!clientId) {
+    return res.status(400).json({ error: 'ALEXA_CLIENT_ID ist nicht auf dem Server konfiguriert.' });
+  }
+
+  const redirectUri = process.env.ALEXA_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/alexa/oauth/callback`;
+
+  const authUrl = new URL('https://www.amazon.com/ap/oa');
+  authUrl.searchParams.set('client_id', clientId);
+  authUrl.searchParams.set('scope', 'alexa::household:lists:read alexa::household:lists:write');
+  authUrl.searchParams.set('response_type', 'code');
+  authUrl.searchParams.set('redirect_uri', redirectUri);
+  authUrl.searchParams.set('state', listId || 'default');
+
+  res.json({ authUrl: authUrl.toString(), redirectUri });
+});
+
+// Step 2: Amazon redirects here after user grants permission
+app.get('/api/alexa/oauth/callback', async (req, res) => {
+  const { code, state: listId, error } = req.query;
+
+  if (error) {
+    return res.redirect(`/settings?alexa_error=${encodeURIComponent(error)}`);
+  }
+
+  if (!code || !listId) {
+    return res.redirect('/settings?alexa_error=missing_code');
+  }
+
+  const clientId = process.env.ALEXA_CLIENT_ID;
+  const clientSecret = process.env.ALEXA_CLIENT_SECRET;
+  const redirectUri = process.env.ALEXA_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/alexa/oauth/callback`;
+
+  if (!clientId || !clientSecret) {
+    return res.redirect('/settings?alexa_error=server_not_configured');
+  }
+
+  try {
+    const tokens = await alexaApi.exchangeCodeForTokens(clientId, clientSecret, code, redirectUri);
+
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(listId);
+    const settings = list && list.settings ? JSON.parse(list.settings) : {};
+
+    settings.alexaAccessToken = tokens.access_token;
+    settings.alexaRefreshToken = tokens.refresh_token;
+    settings.alexaTokenExpiry = Date.now() + (tokens.expires_in * 1000);
+
+    db.prepare('INSERT OR IGNORE INTO lists (id) VALUES (?)').run(listId);
+    db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(settings), listId);
+
+    console.log(`[Alexa] OAuth successful for list ${listId}`);
+    res.redirect('/settings?alexa_connected=true');
+  } catch (err) {
+    console.error('[Alexa] OAuth callback error:', err.message);
+    res.redirect(`/settings?alexa_error=${encodeURIComponent('Token-Austausch fehlgeschlagen')}`);
+  }
+});
+
+// Check whether Alexa is connected for a list
+app.get('/api/lists/:id/alexa-status', (req, res) => {
+  const { id } = req.params;
+  const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+  const settings = list && list.settings ? JSON.parse(list.settings) : {};
+  res.json({
+    connected: !!(settings.alexaAccessToken && settings.alexaRefreshToken),
+    configured: !!(process.env.ALEXA_CLIENT_ID && process.env.ALEXA_CLIENT_SECRET),
+  });
+});
+
+// Import items from Alexa shopping list
+app.post('/api/lists/:id/alexa-import', async (req, res) => {
+  const { id } = req.params;
+
+  const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+  const settings = list && list.settings ? JSON.parse(list.settings) : {};
+
+  if (!settings.alexaAccessToken || !settings.alexaRefreshToken) {
+    return res.status(401).json({ error: 'Alexa nicht verbunden. Bitte zuerst autorisieren.' });
+  }
+
+  const clientId = process.env.ALEXA_CLIENT_ID;
+  const clientSecret = process.env.ALEXA_CLIENT_SECRET;
+  let accessToken = settings.alexaAccessToken;
+
+  // Refresh token if close to expiry
+  if (settings.alexaTokenExpiry && Date.now() > settings.alexaTokenExpiry - 60000 && clientId && clientSecret) {
+    try {
+      const newTokens = await alexaApi.refreshAccessToken(clientId, clientSecret, settings.alexaRefreshToken);
+      accessToken = newTokens.access_token;
+      settings.alexaAccessToken = newTokens.access_token;
+      if (newTokens.refresh_token) settings.alexaRefreshToken = newTokens.refresh_token;
+      settings.alexaTokenExpiry = Date.now() + (newTokens.expires_in * 1000);
+      db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(settings), id);
+    } catch (err) {
+      console.error('[Alexa] Token refresh failed:', err.message);
+      return res.status(401).json({ error: 'Token abgelaufen. Bitte Alexa erneut verbinden.' });
+    }
+  }
+
+  try {
+    // Fetch all household lists and find the shopping list
+    const listsData = await alexaApi.getHouseholdLists(accessToken);
+    const allLists = listsData.lists || [];
+    const shoppingList = allLists.find(l =>
+      l.name === 'Alexa shopping list' || l.name === 'Alexa-Einkaufsliste' || l.defaultList
+    ) || allLists[0];
+
+    if (!shoppingList) {
+      return res.status(404).json({ error: 'Keine Alexa-Einkaufsliste gefunden.' });
+    }
+
+    // Store the Alexa list ID for sync-back
+    settings.alexaShoppingListId = shoppingList.listId;
+    db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(settings), id);
+
+    // Fetch active items
+    const itemsData = await alexaApi.getListItems(accessToken, shoppingList.listId, 'active');
+    const alexaItems = itemsData.items || [];
+
+    let addedCount = 0;
+
+    db.transaction(() => {
+      const stmtInsert = db.prepare(`
+        INSERT INTO items (id, list_id, name, quantity, checked, checked_at, zone, raw_api_data, updated_at)
+        VALUES (@id, @list_id, @name, @quantity, @checked, null, @zone, @raw_api_data, CURRENT_TIMESTAMP)
+        ON CONFLICT(id) DO NOTHING
+      `);
+
+      alexaItems.forEach(item => {
+        stmtInsert.run({
+          id: `alexa-${item.id}`,
+          list_id: id,
+          name: item.value,
+          quantity: '',
+          checked: 0,
+          zone: 'Kasse / Unbekannt',
+          raw_api_data: JSON.stringify(item),
+        });
+        addedCount++;
+      });
+    })();
+
+    console.log(`[Alexa] Imported ${addedCount} items into list ${id}`);
+
+    const items = db.prepare('SELECT * FROM items WHERE list_id = ?').all(id).map(item => ({ ...item, checked: item.checked === 1 }));
+    const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
+
+    res.json({ success: true, items, zones, addedCount });
+  } catch (err) {
+    console.error('[Alexa] Import failed:', err.message);
+    res.status(500).json({ error: 'Import von Alexa fehlgeschlagen: ' + err.message });
+  }
+});
+
+// Disconnect Alexa
+app.delete('/api/lists/:id/alexa-disconnect', (req, res) => {
+  const { id } = req.params;
+  try {
+    const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
+    const settings = list && list.settings ? JSON.parse(list.settings) : {};
+
+    delete settings.alexaAccessToken;
+    delete settings.alexaRefreshToken;
+    delete settings.alexaTokenExpiry;
+    delete settings.alexaShoppingListId;
+
+    db.prepare('UPDATE lists SET settings = ? WHERE id = ?').run(JSON.stringify(settings), id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar, ShoppingCart, Unlink } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 import TripItem from '../components/TripItem';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, hardResetList, fetchTrips, deleteTrip } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, hardResetList, fetchTrips, deleteTrip, disconnectAlexa } = useStore();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel || 'qwen:30b');
@@ -17,6 +18,8 @@ export default function SettingsPage() {
   const [norishUrl, setNorishUrl] = useState(settings.norishUrl || '');
   const [norishApiKey, setNorishApiKey] = useState(settings.norishApiKey || '');
   const [errorMsg, setErrorMsg] = useState('');
+  const [alexaStatus, setAlexaStatus] = useState({ connected: false, configured: false });
+  const [alexaMsg, setAlexaMsg] = useState('');
 
   const fetchModels = async () => {
     setLoading(true);
@@ -45,9 +48,30 @@ export default function SettingsPage() {
     }
   };
 
+  const checkAlexaStatus = async () => {
+    if (!listId) return;
+    try {
+      const { data } = await api.get(`/lists/${listId}/alexa-status`);
+      setAlexaStatus(data);
+    } catch (e) {
+      console.error('Failed to check Alexa status', e);
+    }
+  };
+
   useEffect(() => {
     fetchModels();
     loadTrips();
+    checkAlexaStatus();
+
+    // Handle OAuth redirect result
+    const alexaConnected = searchParams.get('alexa_connected');
+    const alexaError = searchParams.get('alexa_error');
+    if (alexaConnected === 'true') {
+      setAlexaMsg('Alexa erfolgreich verbunden!');
+      checkAlexaStatus();
+    } else if (alexaError) {
+      setAlexaMsg(`Fehler: ${alexaError}`);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -211,6 +235,70 @@ export default function SettingsPage() {
                 className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500/50 transition-colors text-sm font-mono shadow-inner"
               />
             </div>
+          </div>
+        </motion.div>
+
+        {/* Alexa Integration Section */}
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.27 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 mb-4 text-sky-600 dark:text-sky-400">
+            <ShoppingCart size={24} />
+            <h2 className="text-lg font-semibold dark:text-gray-200">Alexa Shopping List</h2>
+          </div>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
+            Importiere deine Alexa-Einkaufsliste. Wenn du Artikel abhakst, werden sie automatisch in Alexa als erledigt markiert.
+          </p>
+
+          {alexaMsg && (
+            <div className={`mb-4 px-4 py-3 rounded-2xl text-sm font-medium ${alexaMsg.startsWith('Fehler') ? 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400' : 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'}`}>
+              {alexaMsg}
+            </div>
+          )}
+
+          {!alexaStatus.configured && (
+            <div className="mb-4 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/40 text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
+              <strong>Server nicht konfiguriert.</strong> Setze <code className="font-mono bg-amber-100 dark:bg-amber-900/30 px-1 rounded">ALEXA_CLIENT_ID</code> und <code className="font-mono bg-amber-100 dark:bg-amber-900/30 px-1 rounded">ALEXA_CLIENT_SECRET</code> als Umgebungsvariablen (siehe unten für Anleitung).
+            </div>
+          )}
+
+          <div className="flex items-center gap-3 mb-5">
+            <div className={`w-2.5 h-2.5 rounded-full ${alexaStatus.connected ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'}`} />
+            <span className="text-sm text-gray-600 dark:text-gray-400">
+              {alexaStatus.connected ? 'Verbunden mit Alexa' : 'Nicht verbunden'}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {!alexaStatus.connected ? (
+              <button
+                disabled={!alexaStatus.configured}
+                onClick={async () => {
+                  try {
+                    const { data } = await api.get(`/alexa/oauth/start?listId=${listId}`);
+                    window.location.href = data.authUrl;
+                  } catch (e) {
+                    setAlexaMsg('Fehler beim Starten der Alexa-Verbindung.');
+                  }
+                }}
+                className="w-full bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ShoppingCart size={20} />
+                Mit Alexa verbinden
+              </button>
+            ) : (
+              <button
+                onClick={async () => {
+                  if (window.confirm('Alexa-Verbindung wirklich trennen?')) {
+                    await disconnectAlexa();
+                    setAlexaStatus({ ...alexaStatus, connected: false });
+                    setAlexaMsg('Alexa getrennt.');
+                  }
+                }}
+                className="w-full bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              >
+                <Unlink size={20} />
+                Alexa trennen
+              </button>
+            )}
           </div>
         </motion.div>
 

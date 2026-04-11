@@ -6,8 +6,8 @@ services:
     container_name: smart-shop
     ports:
       - "8762:8762"
-    environment:
-      - OLLAMA_URL=http://host.containers.internal:11434/api/generate # Point to host's Ollama if needed
+    env_file:
+      - .env
     volumes:
       - ./data:/data
     restart: always
