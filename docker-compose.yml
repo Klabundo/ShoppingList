@@ -6,14 +6,8 @@ services:
     container_name: smart-shop
     ports:
       - "8762:8762"
-    environment:
-      - OLLAMA_URL=http://host.containers.internal:11434/api/generate # Point to host's Ollama if needed
-      # Alexa Shopping List API (Login with Amazon)
-      # Get credentials at: https://developer.amazon.com/loginwithamazon/console/site/lwa/overview.html
-      - ALEXA_CLIENT_ID=      # LWA Security Profile Client ID
-      - ALEXA_CLIENT_SECRET=  # LWA Security Profile Client Secret
-      # Must exactly match one of the Allowed Return URLs registered in your LWA Security Profile:
-      - ALEXA_REDIRECT_URI=http://your-server:8762/api/alexa/oauth/callback
+    env_file:
+      - .env
     volumes:
       - ./data:/data
     restart: always
