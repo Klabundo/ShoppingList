@@ -50,6 +50,7 @@ export const useStore = create(
       sortTotal: 0,
       isAnalyzing: false,
       isOptimizing: false,
+      isManagingCategories: false,
       isImportingNorish: false,
       isImportingAlexa: false,
       isFetchingSuggestions: false,
@@ -406,6 +407,30 @@ export const useStore = create(
           });
         } catch (error) {
           console.error("Failed to delete trip:", error);
+        }
+      },
+
+      manageCategories: async () => {
+        const { listId, syncWithServer } = get();
+        if (!listId) return null;
+
+        set({ isManagingCategories: true });
+        try {
+          await syncWithServer();
+          const { data } = await api.post(`/lists/${listId}/manage-categories`);
+          if (data && data.success) {
+            set({
+              items: data.items || get().items,
+              zones: data.zones && data.zones.length > 0 ? data.zones.map(z => z.zone_name) : get().zones
+            });
+            return data;
+          }
+          return null;
+        } catch (error) {
+          console.error("Category management failed:", error);
+          return null;
+        } finally {
+          set({ isManagingCategories: false });
         }
       },
 

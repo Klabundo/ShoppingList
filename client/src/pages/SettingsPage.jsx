@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share2, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar, ShoppingCart, Unlink } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share2, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar, ShoppingCart, Unlink, FolderCog } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 import TripItem from '../components/TripItem';
 
 export default function SettingsPage() {
-  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, resetList, hardResetList, fetchTrips, deleteTrip, disconnectAlexa } = useStore();
+  const { settings, setSettings, listId, analyzeTrip, isAnalyzing, optimizeTrip, isOptimizing, manageCategories, isManagingCategories, resetList, hardResetList, fetchTrips, deleteTrip, disconnectAlexa } = useStore();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [models, setModels] = useState([]);
@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const [alexaStatus, setAlexaStatus] = useState({ connected: false, configured: false });
   const [alexaMsg, setAlexaMsg] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
+  const [categoryResult, setCategoryResult] = useState(null);
 
   const fetchModels = async () => {
     setLoading(true);
@@ -153,7 +154,7 @@ export default function SettingsPage() {
                 await analyzeTrip();
                 loadTrips(); // Refresh knowledge after analysis
               }}
-              disabled={isAnalyzing || isOptimizing}
+              disabled={isAnalyzing || isOptimizing || isManagingCategories}
               className="w-full bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isAnalyzing ? (
@@ -166,7 +167,7 @@ export default function SettingsPage() {
             
             <button
               onClick={optimizeTrip}
-              disabled={isAnalyzing || isOptimizing}
+              disabled={isAnalyzing || isOptimizing || isManagingCategories}
               className="w-full bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isOptimizing ? (
@@ -176,7 +177,56 @@ export default function SettingsPage() {
               )}
               {isOptimizing ? 'Optimiere...' : 'Zonenreihenfolge anpassen (Laufweg optimieren)'}
             </button>
+
+            <button
+              onClick={async () => {
+                setCategoryResult(null);
+                const result = await manageCategories();
+                if (result) setCategoryResult(result);
+              }}
+              disabled={isAnalyzing || isOptimizing || isManagingCategories}
+              className="w-full bg-violet-100 text-violet-700 hover:bg-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:hover:bg-violet-900/50 font-semibold py-3 rounded-2xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isManagingCategories ? (
+                <RefreshCw size={20} className="animate-spin" />
+              ) : (
+                <FolderCog size={20} />
+              )}
+              {isManagingCategories ? 'Analysiere Kategorien...' : 'Kategorien KI-Verwaltung (erstellen / löschen)'}
+            </button>
           </div>
+
+          {categoryResult && (
+            <div className="mt-4 p-4 bg-violet-50 dark:bg-violet-900/10 rounded-2xl border border-violet-100 dark:border-violet-900/30">
+              <h3 className="text-sm font-semibold mb-2 text-violet-800 dark:text-violet-300">KI-Kategorienverwaltung:</h3>
+              {categoryResult.summary && (
+                <p className="text-xs text-violet-700 dark:text-violet-400 mb-3 leading-relaxed">{categoryResult.summary}</p>
+              )}
+              {categoryResult.createZones && categoryResult.createZones.length > 0 && (
+                <div className="mb-2">
+                  <p className="text-xs font-semibold text-green-700 dark:text-green-400 mb-1">Neue Kategorien erstellt:</p>
+                  <ul className="text-xs text-green-600 dark:text-green-500 space-y-0.5">
+                    {categoryResult.createZones.map(z => (
+                      <li key={z.name}>+ {z.name} ({z.items?.length || 0} Artikel)</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {categoryResult.deleteZones && categoryResult.deleteZones.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-red-700 dark:text-red-400 mb-1">Kategorien gelöscht:</p>
+                  <ul className="text-xs text-red-600 dark:text-red-500 space-y-0.5">
+                    {categoryResult.deleteZones.map(z => (
+                      <li key={z.name}>- {z.name}{z.reason ? ` (${z.reason})` : ''}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {(!categoryResult.createZones?.length && !categoryResult.deleteZones?.length) && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">Keine Änderungen notwendig.</p>
+              )}
+            </div>
+          )}
 
           {settings.lastAnalysis && (
             <div className="mt-4 p-4 bg-gray-50 dark:bg-black/30 rounded-2xl border border-gray-100 dark:border-gray-800">

@@ -571,10 +571,116 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   }
 }
 
+/**
+ * AI-powered category management.
+ * Analyzes all items on the list and suggests:
+ * - New zones to create (for items that don't fit existing ones)
+ * - Zones to delete (empty or redundant ones)
+ * - Which items should move to which new zones
+ */
+async function manageCategories(listId, model = 'qwen:30b', ollamaUrl = null) {
+  console.log(`[CategoryManager] Starting category management for list: ${listId} using model: ${model}`);
+
+  // Get current zones
+  const currentZones = db.prepare(
+    `SELECT zone_name FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC`
+  ).all(listId).map(z => z.zone_name);
+
+  // Get all unchecked items
+  const allItems = db.prepare(
+    `SELECT name, zone FROM items WHERE list_id = ? AND checked = 0`
+  ).all(listId);
+
+  if (allItems.length === 0) {
+    return { createZones: [], deleteZones: [], moveItems: [], summary: 'Keine Artikel auf der Liste.' };
+  }
+
+  // Count items per zone
+  const zoneItemCounts = {};
+  currentZones.forEach(z => { zoneItemCounts[z] = 0; });
+  allItems.forEach(item => {
+    if (zoneItemCounts[item.zone] !== undefined) {
+      zoneItemCounts[item.zone]++;
+    }
+  });
+
+  const zonesSummary = currentZones.map(z => `- "${z}": ${zoneItemCounts[z]} Artikel`).join('\n');
+  const itemsSummary = allItems.map(i => `- "${i.name}" (Zone: "${i.zone}")`).join('\n');
+
+  const prompt = `
+Du bist ein KI-Assistent für einen Supermarkt-Einkaufszettel. Deine Aufgabe ist es, die Kategorien (Zonen) der Liste intelligent zu verwalten.
+
+Aktuelle Kategorien und ihre Artikelanzahl:
+${zonesSummary}
+
+Alle Artikel auf der aktuellen Einkaufsliste:
+${itemsSummary}
+
+Deine Aufgaben:
+1. Prüfe, ob es Artikel gibt, die in keine der bestehenden Kategorien gut passen und für die eine neue Kategorie sinnvoll wäre. Erstelle nur eine neue Kategorie, wenn mindestens 2 Artikel dort hineinpassen.
+2. Prüfe, ob es leere Kategorien oder sehr redundante Kategorien gibt, die gelöscht werden sollten. Die Kategorie "Kasse / Unbekannt" darf NIEMALS gelöscht werden.
+3. Wenn du neue Kategorien erstellst, gib an, welche Artikel dorthin verschoben werden sollen.
+
+Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wörter, kein Markdown, keine Erklärungen:
+{
+  "createZones": [{"name": "Neuer Kategoriename", "items": ["Artikel 1", "Artikel 2"]}],
+  "deleteZones": [{"name": "Zu löschende Kategorie", "reason": "Kurze Begründung"}],
+  "summary": "Kurze Zusammenfassung der vorgeschlagenen Änderungen auf Deutsch"
+}
+
+Wichtige Regeln:
+- "Kasse / Unbekannt" darf NIEMALS in deleteZones erscheinen
+- Erstelle nur neue Kategorien wenn wirklich sinnvoll (min. 2 passende Artikel)
+- Schlage Löschungen nur für leere oder klar redundante Kategorien vor
+- Wenn keine Änderungen nötig sind, gib leere Arrays zurück
+  `.trim();
+
+  try {
+    const finalUrl = getOllamaUrl(ollamaUrl);
+    console.log(`[CategoryManager] Requesting AI suggestions from ${finalUrl}...`);
+    const response = await axios.post(finalUrl, {
+      model: model,
+      prompt: prompt,
+      stream: false,
+      format: "json"
+    });
+
+    let output = response.data.response.trim();
+    console.log("[CategoryManager] AI Response:", output);
+
+    if (output.startsWith("\`\`\`json")) {
+      output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
+    }
+    if (output.startsWith("\`\`\`")) {
+      output = output.replace(/^\`\`\`/, "").replace(/\`\`\`$/, "").trim();
+    }
+
+    let result;
+    try {
+      result = JSON.parse(output);
+    } catch (e) {
+      console.error("[CategoryManager] Failed to parse AI JSON response:", e.message);
+      return { createZones: [], deleteZones: [], moveItems: [], summary: 'KI-Antwort konnte nicht verarbeitet werden.' };
+    }
+
+    const createZones = Array.isArray(result.createZones) ? result.createZones : [];
+    const deleteZones = Array.isArray(result.deleteZones)
+      ? result.deleteZones.filter(z => z.name !== 'Kasse / Unbekannt')
+      : [];
+    const summary = result.summary || '';
+
+    return { createZones, deleteZones, summary };
+  } catch (error) {
+    console.error("[CategoryManager] Failed to manage categories:", error.message);
+    return { createZones: [], deleteZones: [], moveItems: [], summary: 'Fehler beim Verbinden mit der KI.' };
+  }
+}
+
 module.exports = {
   optimizeListZones,
   classifyItem,
   classifyItemsBulk,
   analyzeShoppingTrip,
-  generateSuggestions
+  generateSuggestions,
+  manageCategories
 };
