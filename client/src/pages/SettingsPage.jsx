@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw, Save, Share, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar, ShoppingCart, Unlink } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Save, Share2, Activity, Cpu, Globe, Check, Loader2, Trash2, Database, Calendar, ShoppingCart, Unlink } from 'lucide-react';
 import api from '../api';
 import { motion } from 'framer-motion';
 import TripItem from '../components/TripItem';
@@ -20,6 +20,7 @@ export default function SettingsPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [alexaStatus, setAlexaStatus] = useState({ connected: false, configured: false });
   const [alexaMsg, setAlexaMsg] = useState('');
+  const [shareCopied, setShareCopied] = useState(false);
 
   const fetchModels = async () => {
     setLoading(true);
@@ -105,6 +106,13 @@ export default function SettingsPage() {
     navigate('/');
   };
 
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.origin + '/?list=' + listId).then(() => {
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
+    });
+  };
+
   return (
     <div className="max-w-md mx-auto min-h-screen pb-24 dark:bg-[#121212] transition-colors duration-300">
       <header className="sticky top-0 z-20 glass px-6 py-4 flex items-center justify-between border-b border-gray-200/50 dark:border-gray-800/50">
@@ -115,7 +123,17 @@ export default function SettingsPage() {
           <ArrowLeft size={22} />
         </button>
         <h1 className="text-xl font-semibold tracking-tight dark:text-white">Einstellungen</h1>
-        <div className="w-10"></div>
+        <button
+          onClick={handleShare}
+          className={`p-2.5 rounded-full transition-colors shadow-sm ${
+            shareCopied
+              ? 'bg-green-100 dark:bg-green-800/40 text-green-600 dark:text-green-400'
+              : 'bg-white/50 dark:bg-gray-800/50 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
+          }`}
+          aria-label="Liste teilen"
+        >
+          {shareCopied ? <Check size={20} strokeWidth={2.5} /> : <Share2 size={20} />}
+        </button>
       </header>
 
       <div className="p-6 space-y-8 mt-4">
@@ -382,7 +400,6 @@ export default function SettingsPage() {
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-white dark:bg-[#1e1e1e] rounded-3xl p-6 shadow-sm border border-red-100 dark:border-red-900/30">
           <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
             <Trash2 size={24} />
-            <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
             <h2 className="text-lg font-semibold dark:text-gray-200">Daten bereinigen</h2>
           </div>
           <div className="space-y-4">
