@@ -47,6 +47,17 @@ const initDB = () => {
     )
   `);
 
+  // Table: standardized_items
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS standardized_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      UNIQUE(list_id, name),
+      FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE
+    )
+  `);
+
   // Table: ai_knowledge (stores context/insights for RAG)
   db.exec(`
     CREATE TABLE IF NOT EXISTS ai_knowledge (

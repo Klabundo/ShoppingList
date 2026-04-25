@@ -403,9 +403,18 @@ app.post('/api/lists/:id/sort-item', async (req, res) => {
     `).all(id);
     const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
 
-    const classification = await classifyItem(item.name, model, url, availableZones, contextItems);
+    const knownItemsData = db.prepare('SELECT name FROM standardized_items WHERE list_id = ?').all(id);
+    const knownItems = knownItemsData.map(i => i.name);
+
+    const classification = await classifyItem(item.name, model, url, availableZones, contextItems, knownItems);
 
     if (classification && classification.zone) {
+      if (classification.newName && classification.newName !== item.name) {
+         db.prepare('INSERT OR IGNORE INTO standardized_items (list_id, name) VALUES (?, ?)').run(id, classification.newName);
+      } else if (classification.newName) {
+         db.prepare('INSERT OR IGNORE INTO standardized_items (list_id, name) VALUES (?, ?)').run(id, item.name);
+      }
+
        const finalName = classification.newName || item.name;
        const stmtUpdate = db.prepare('UPDATE items SET zone = ?, name = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND id = ?');
        stmtUpdate.run(classification.zone, finalName, id, item.id);
@@ -450,16 +459,22 @@ app.post('/api/lists/:id/sort', async (req, res) => {
     `).all(id);
     const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
 
+    const knownItemsData = db.prepare('SELECT name FROM standardized_items WHERE list_id = ?').all(id);
+    const knownItems = knownItemsData.map(i => i.name);
+
     const itemNames = itemsToSort.map(item => item.name);
-    const classifications = await classifyItemsBulk(itemNames, model, url, availableZones, contextItems);
+    const classifications = await classifyItemsBulk(itemNames, model, url, availableZones, contextItems, knownItems);
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
          const stmtUpdate = db.prepare('UPDATE items SET zone = ?, name = ?, updated_at = CURRENT_TIMESTAMP WHERE list_id = ? AND name = ? AND checked = 0 AND zone = ?');
+         const stmtInsertKnown = db.prepare('INSERT OR IGNORE INTO standardized_items (list_id, name) VALUES (?, ?)');
+
          classifications.forEach(c => {
            if (c.originalName && c.zone) {
              const finalName = c.newName || c.originalName;
              stmtUpdate.run(c.zone, finalName, id, c.originalName, 'Kasse / Unbekannt');
+             stmtInsertKnown.run(id, finalName);
            }
          });
        })();

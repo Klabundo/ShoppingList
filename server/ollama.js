@@ -246,14 +246,15 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
 }
 
 // Function to classify a single new item (can be called synchronously when adding)
-async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
+async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '', knownItems = []) {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
   const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
 
   const contextStr = contextItems ? `Zur Orientierung, hier sind einige bereits einsortierte Artikel. Sortiere Artikel primär nach logischen, warenkundlichen Kategorien. (z. B. wenn du weißt, wo Ananas liegt, lege Äpfel im Zweifel in dieselbe Kategorie):\n${contextItems}\n\n` : '';
+  const knownItemsStr = knownItems.length > 0 ? `Bekannte Artikelnamen (verwende nach Möglichkeit einen dieser Namen für "newName", falls er semantisch passt, z.B. "Möhren" -> "Karotte"): ${knownItems.join(', ')}\n\n` : '';
 
   const prompt = `
-${contextStr}Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu.
+${contextStr}${knownItemsStr}Ordne den Artikel "${itemName}" einer der folgenden Supermarkt-Kategorien zu.
 Falls der Artikelname ungeschickt formatiert ist oder unnötige Beschreibungen enthält (z. B. "reife banane zerdrückt"), korrigiere den Namen auf eine saubere, standardisierte Form (z. B. "Banane"). Andernfalls behalte den Originalnamen bei.
 
 Verfügbare Kategorien: ${zonesToUse.join(', ')}
@@ -306,15 +307,16 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   }
 }
 
-async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
+async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '', knownItems = []) {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
   const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
 
   const contextStr = contextItems ? `Zur Orientierung, hier sind einige bereits einsortierte Artikel. Sortiere die neuen Artikel primär nach logischen, warenkundlichen Kategorien. (z. B. wenn du weißt, wo Ananas liegt, lege Äpfel im Zweifel in dieselbe Kategorie):\n${contextItems}\n\n` : '';
+  const knownItemsStr = knownItems.length > 0 ? `Bekannte Artikelnamen (verwende nach Möglichkeit einen dieser Namen für "newName", falls er semantisch passt, z.B. "Möhren" -> "Karotte"): ${knownItems.join(', ')}\n\n` : '';
 
   const itemsList = itemNames.map((name, idx) => `${idx + 1}. ${name}`).join('\n');
   const prompt = `
-${contextStr}Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein.
+${contextStr}${knownItemsStr}Ordne die folgenden Artikel in die entsprechenden Supermarkt-Kategorien ein.
 Falls ein Artikelname ungeschickt formatiert ist oder unnötige Beschreibungen enthält (z. B. "reife banane zerdrückt"), korrigiere den Namen im Feld "newName" auf eine saubere, standardisierte Form (z. B. "Banane"). Andernfalls übernimm den Originalnamen in "newName".
 
 Verfügbare Kategorien: ${zonesToUse.join(', ')}
