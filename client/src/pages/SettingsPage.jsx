@@ -12,8 +12,12 @@ export default function SettingsPage() {
   const [searchParams] = useSearchParams();
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [aiProvider, setAiProvider] = useState(settings.aiProvider || 'ollama');
   const [selectedModel, setSelectedModel] = useState(settings.ollamaModel || 'qwen:30b');
   const [selectedUrl, setSelectedUrl] = useState(settings.ollamaUrl || '');
+  const [openAiUrl, setOpenAiUrl] = useState(settings.openAiUrl || 'https://api.openai.com');
+  const [openAiApiKey, setOpenAiApiKey] = useState(settings.openAiApiKey || '');
+  const [openAiModel, setOpenAiModel] = useState(settings.openAiModel || 'gpt-4o-mini');
   const [tripsData, setTripsData] = useState({ trips: [], knowledge: [] });
   const [norishUrl, setNorishUrl] = useState(settings.norishUrl || '');
   const [norishApiKey, setNorishApiKey] = useState(settings.norishApiKey || '');
@@ -91,8 +95,12 @@ export default function SettingsPage() {
 
   const handleSave = async () => {
     const updatedSettings = {
+      aiProvider: aiProvider,
       ollamaModel: selectedModel,
       ollamaUrl: selectedUrl,
+      openAiUrl: openAiUrl,
+      openAiApiKey: openAiApiKey,
+      openAiModel: openAiModel,
       norishUrl: norishUrl,
       norishApiKey: norishApiKey
     };
@@ -376,8 +384,24 @@ export default function SettingsPage() {
             <Cpu size={24} />
             <h2 className="text-lg font-semibold dark:text-gray-200">KI Modell Selector</h2>
           </div>
-          {/* ... omitted inner ... */}
+
+          <div className="flex gap-2 mb-6 p-1 bg-gray-100 dark:bg-black/40 rounded-2xl">
+            <button
+              onClick={() => setAiProvider('ollama')}
+              className={`flex-1 py-2 px-4 rounded-xl text-sm font-medium transition-all ${aiProvider === 'ollama' ? 'bg-white dark:bg-gray-800 text-purple-700 dark:text-purple-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+            >
+              Ollama (Lokal)
+            </button>
+            <button
+              onClick={() => setAiProvider('openai')}
+              className={`flex-1 py-2 px-4 rounded-xl text-sm font-medium transition-all ${aiProvider === 'openai' ? 'bg-white dark:bg-gray-800 text-purple-700 dark:text-purple-300 shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}
+            >
+              OpenAI / Kompatible
+            </button>
+          </div>
+
           <div className="space-y-6">
+            {aiProvider === 'ollama' ? (
               <div className="space-y-5 animate-in fade-in slide-in-from-top-2">
                 <div className="space-y-2">
                   <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold flex items-center gap-2">
@@ -443,6 +467,46 @@ export default function SettingsPage() {
                   </div>
                 </div>
               </div>
+            ) : (
+              <div className="space-y-5 animate-in fade-in slide-in-from-top-2">
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
+                    API Base URL (OpenAI Kompatibel)
+                  </label>
+                  <input
+                    type="text"
+                    value={openAiUrl}
+                    onChange={(e) => setOpenAiUrl(e.target.value)}
+                    placeholder="https://api.openai.com"
+                    className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-colors text-sm font-mono shadow-inner"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
+                    API Key
+                  </label>
+                  <input
+                    type="password"
+                    value={openAiApiKey}
+                    onChange={(e) => setOpenAiApiKey(e.target.value)}
+                    placeholder="sk-..."
+                    className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-colors text-sm font-mono shadow-inner"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider font-semibold">
+                    Modell Name
+                  </label>
+                  <input
+                    type="text"
+                    value={openAiModel}
+                    onChange={(e) => setOpenAiModel(e.target.value)}
+                    placeholder="gpt-4o-mini"
+                    className="w-full px-4 py-3 rounded-2xl bg-gray-50 dark:bg-black/40 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-colors text-sm font-mono shadow-inner"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
 
