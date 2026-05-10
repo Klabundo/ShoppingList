@@ -62,14 +62,78 @@ function getOllamaUrl(customUrl) {
   return process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
 }
 
+async function callAI(prompt, settings, isJson = false) {
+  const provider = settings.aiProvider || 'ollama';
+
+  if (provider === 'openai') {
+    const url = settings.openAiUrl || 'https://api.openai.com';
+    let baseUrl = url.replace(/\/+$/, '');
+    if (!baseUrl.endsWith('/v1/chat/completions')) {
+       baseUrl = `${baseUrl}/v1/chat/completions`;
+    }
+
+    const apiKey = settings.openAiApiKey || '';
+    const model = settings.openAiModel || 'gpt-4o-mini';
+
+    const requestBody = {
+      model: model,
+      messages: [{ role: 'user', content: prompt }]
+    };
+
+    if (isJson) {
+      requestBody.response_format = { type: 'json_object' };
+    }
+
+    try {
+      console.log(`[AI] Requesting OpenAI API from ${baseUrl} using model ${model}...`);
+      const response = await axios.post(baseUrl, requestBody, {
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      return response.data.choices[0].message.content.trim();
+    } catch (error) {
+       console.error("[AI] OpenAI API Error:", error.message);
+       if (error.response && error.response.data) {
+           console.error("[AI] Detail:", JSON.stringify(error.response.data));
+       }
+       throw error;
+    }
+  } else {
+    // Ollama
+    const url = settings.ollamaUrl || null;
+    const model = settings.ollamaModel || 'qwen:30b';
+    const finalUrl = getOllamaUrl(url);
+
+    try {
+      console.log(`[AI] Requesting Ollama from ${finalUrl} using model ${model}...`);
+      const requestBody = {
+        model: model,
+        prompt: prompt,
+        stream: false
+      };
+      if (isJson) {
+         requestBody.format = "json";
+      }
+
+      const response = await axios.post(finalUrl, requestBody);
+      return response.data.response.trim();
+    } catch (error) {
+       console.error("[AI] Ollama API Error:", error.message);
+       throw error;
+    }
+  }
+}
+
 /**
  * Trigger optimization.
  * This looks at all completed items in a list, sorted by their checked_at timestamp.
  * It sends this chronological flow to Ollama, asking it to suggest a new zone order
  * that minimizes walking back and forth.
  */
-async function optimizeListZones(listId, model = 'qwen:30b', ollamaUrl = null) {
-  console.log(`[Optimizer] Starting optimization for list: ${listId} using model: ${model}`);
+async function optimizeListZones(listId, settings = {}) {
+  console.log(`[Optimizer] Starting optimization for list: ${listId}`);
 
   // 1. Get all checked items ordered by time
   const rawCheckedItems = db.prepare(`
@@ -122,18 +186,9 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
 }
   `.trim();
 
-  // 4. Call Ollama
+  // 4. Call AI
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    console.log(`[Optimizer] Requesting AI optimization from ${finalUrl}...`);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
-
-    let output = response.data.response.trim();
+    let output = await callAI(prompt, settings, true);
     console.log("[Optimizer] AI Response:", output);
 
     // Sometimes models wrap in markdown anyway
@@ -246,7 +301,7 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
 }
 
 // Function to classify a single new item (can be called synchronously when adding)
-async function classifyItem(itemName, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
+async function classifyItem(itemName, settings = {}, availableZones = null, contextItems = '') {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
   const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
 
@@ -266,15 +321,7 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   `.trim();
 
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
-
-    let output = response.data.response.trim();
+    let output = await callAI(prompt, settings, true);
     if (output.startsWith("\`\`\`json")) {
        output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
     }
@@ -306,7 +353,7 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   }
 }
 
-async function classifyItemsBulk(itemNames, model = 'qwen:30b', ollamaUrl = null, availableZones = null, contextItems = '') {
+async function classifyItemsBulk(itemNames, settings = {}, availableZones = null, contextItems = '') {
   const defaultZones = ['Eingang / Obst & Gemüse', 'Kühlregal', 'Tiefkühl', 'Getränke', 'Kasse / Unbekannt'];
   const zonesToUse = availableZones && availableZones.length > 0 ? availableZones : defaultZones;
 
@@ -329,16 +376,7 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   `.trim();
 
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    console.log(`[Bulk Classification] Requesting AI classification for ${itemNames.length} items from ${finalUrl}...`);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
-
-    let output = response.data.response.trim();
+    let output = await callAI(prompt, settings, true);
     if (output.startsWith("\`\`\`json")) {
        output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
     }
@@ -383,8 +421,8 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   }
 }
 
-async function analyzeShoppingTrip(listId, model = 'qwen:30b', ollamaUrl = null) {
-  console.log(`[Analyzer] Starting analysis for list: ${listId} using model: ${model}`);
+async function analyzeShoppingTrip(listId, settings = {}) {
+  console.log(`[Analyzer] Starting analysis for list: ${listId}`);
 
   const rawCheckedItems = db.prepare(`
     SELECT name, zone, checked_at
@@ -454,15 +492,7 @@ WICHTIG: Erstelle den JSON-Block NUR, wenn Änderungen oder Ergänzungen am best
   `.trim();
 
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    console.log(`[Analyzer] Requesting AI analysis from ${finalUrl}...`);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false
-    });
-
-    const responseText = response.data.response.trim();
+    const responseText = await callAI(prompt, settings, false);
 
     // Extract JSON block for edits
     const jsonMatch = responseText.match(/\`\`\`json\s*(\{[\s\S]*?\})\s*\`\`\`/);
@@ -502,8 +532,8 @@ WICHTIG: Erstelle den JSON-Block NUR, wenn Änderungen oder Ergänzungen am best
   }
 }
 
-async function generateSuggestions(listId, model = 'qwen:30b', ollamaUrl = null) {
-  console.log(`[Suggestions] Generating suggestions for list: ${listId} using model: ${model}`);
+async function generateSuggestions(listId, settings = {}) {
+  console.log(`[Suggestions] Generating suggestions for list: ${listId}`);
 
   // Fetch past insights (RAG as a single file)
   const knowledgeRecord = db.prepare(`SELECT knowledge_text FROM ai_knowledge WHERE list_id = ? AND trip_id = 'global'`).get(listId);
@@ -540,16 +570,7 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
   `.trim();
 
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    console.log(`[Suggestions] Requesting AI suggestions from ${finalUrl}...`);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
-
-    let output = response.data.response.trim();
+    let output = await callAI(prompt, settings, true);
     if (output.startsWith("\`\`\`json")) {
        output = output.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
     }
@@ -578,8 +599,8 @@ Antworte **AUSSCHLIESSLICH** in folgendem validen JSON-Format. Keine anderen Wö
  * - Zones to delete (empty or redundant ones)
  * - Which items should move to which new zones
  */
-async function manageCategories(listId, model = 'qwen:30b', ollamaUrl = null) {
-  console.log(`[CategoryManager] Starting category management for list: ${listId} using model: ${model}`);
+async function manageCategories(listId, settings = {}) {
+  console.log(`[CategoryManager] Starting category management for list: ${listId}`);
 
   // Get current zones
   const currentZones = db.prepare(
@@ -636,16 +657,7 @@ Wichtige Regeln:
   `.trim();
 
   try {
-    const finalUrl = getOllamaUrl(ollamaUrl);
-    console.log(`[CategoryManager] Requesting AI suggestions from ${finalUrl}...`);
-    const response = await axios.post(finalUrl, {
-      model: model,
-      prompt: prompt,
-      stream: false,
-      format: "json"
-    });
-
-    let output = response.data.response.trim();
+    let output = await callAI(prompt, settings, true);
     console.log("[CategoryManager] AI Response:", output);
 
     if (output.startsWith("\`\`\`json")) {

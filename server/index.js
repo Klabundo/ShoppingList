@@ -381,8 +381,6 @@ app.post('/api/lists/:id/sort-item', async (req, res) => {
 
     const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
     const settings = list ? JSON.parse(list.settings || '{}') : {};
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const item = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND id = ? AND checked = 0 AND zone = ?').get(id, itemId, 'Kasse / Unbekannt');
 
@@ -403,7 +401,7 @@ app.post('/api/lists/:id/sort-item', async (req, res) => {
     `).all(id);
     const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
 
-    const classification = await classifyItem(item.name, model, url, availableZones, contextItems);
+    const classification = await classifyItem(item.name, settings, availableZones, contextItems);
 
     if (classification && classification.zone) {
        const finalName = classification.newName || item.name;
@@ -427,8 +425,6 @@ app.post('/api/lists/:id/sort', async (req, res) => {
   try {
     const list = db.prepare('SELECT settings FROM lists WHERE id = ?').get(id);
     const settings = list ? JSON.parse(list.settings || '{}') : {};
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     // Get all unchecked items in the unknown zone
     const itemsToSort = db.prepare('SELECT id, name FROM items WHERE list_id = ? AND checked = 0 AND zone = ?').all(id, 'Kasse / Unbekannt');
@@ -451,7 +447,7 @@ app.post('/api/lists/:id/sort', async (req, res) => {
     const contextItems = contextItemsData.map(i => `- ${i.name} -> ${i.zone}`).join('\n');
 
     const itemNames = itemsToSort.map(item => item.name);
-    const classifications = await classifyItemsBulk(itemNames, model, url, availableZones, contextItems);
+    const classifications = await classifyItemsBulk(itemNames, settings, availableZones, contextItems);
 
     if (classifications && classifications.length > 0) {
        db.transaction(() => {
@@ -525,11 +521,9 @@ app.post('/api/lists/:id/analyze', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const { analyzeShoppingTrip } = require('./ollama');
-    const analysis = await analyzeShoppingTrip(id, model, url);
+    const analysis = await analyzeShoppingTrip(id, settings);
 
     if (analysis) {
       settings.lastAnalysis = analysis;
@@ -551,11 +545,9 @@ app.post('/api/lists/:id/suggestions', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const { generateSuggestions } = require('./ollama');
-    const suggestions = await generateSuggestions(id, model, url);
+    const suggestions = await generateSuggestions(id, settings);
 
     res.json({ success: true, suggestions });
   } catch (error) {
@@ -622,11 +614,9 @@ app.post('/api/lists/:id/manage-categories', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const { manageCategories } = require('./ollama');
-    const result = await manageCategories(id, model, url);
+    const result = await manageCategories(id, settings);
 
     const { createZones = [], deleteZones = [], summary = '' } = result;
 
@@ -678,11 +668,9 @@ app.post('/api/lists/:id/optimize', async (req, res) => {
     if (!list) return res.status(404).json({ error: 'List not found' });
 
     const settings = JSON.parse(list.settings || '{}');
-    const model = settings.ollamaModel || 'qwen:30b';
-    const url = settings.ollamaUrl || null;
 
     const { optimizeListZones } = require('./ollama');
-    await optimizeListZones(id, model, url);
+    await optimizeListZones(id, settings);
     
     // Return updated zones
     const zones = db.prepare('SELECT * FROM zones_order WHERE list_id = ? ORDER BY sort_order ASC').all(id);
